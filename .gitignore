@@ -8,3 +8,8 @@ out/
 *.lib
 *.exp
 *.pdb
+# The installer build script is part of the source
+!exe/build-downloads.bat
+exe/obj/
+# Built files: attached to GitHub releases, uploaded with the website
+Website/downloads/

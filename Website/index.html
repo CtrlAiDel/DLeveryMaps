@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLeveryMaps · Every Rocket League workshop map in one click</title>
+<meta name="description" content="BakkesMod plugin for Rocket League that downloads and installs every workshop map from bakkesplugins.com in one click. By WeConnected.">
+<meta property="og:title" content="DLeveryMaps">
+<meta property="og:description" content="Every Rocket League workshop map from bakkesplugins.com, in one click.">
+<meta property="og:url" content="https://dleverymaps.aidellm.com/">
+<meta property="og:image" content="https://dleverymaps.aidellm.com/assets/icon.png">
+<link rel="canonical" href="https://dleverymaps.aidellm.com/">
+<link rel="icon" href="favicon.ico">
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121a30; --panel2: #18223d; --line: #243154;
+    --text: #e8ecf6; --muted: #9aa6c3; --blue: #2563eb; --blue2: #3b82f6; --orange: #fb923c;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  a { color: var(--blue2); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top { position: sticky; top: 0; z-index: 5; background: rgba(11,16,32,.85); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 12px; height: 60px; }
+  header.top img { width: 30px; height: 30px; }
+  header.top .name { font-weight: 700; font-size: 18px; }
+  header.top nav { margin-left: auto; display: flex; gap: 22px; }
+  header.top nav a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  header.top nav a:hover { color: var(--text); }
+
+  .hero { padding: 72px 0 56px; background: radial-gradient(900px 400px at 70% -10%, rgba(37,99,235,.35), transparent 70%); }
+  .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+  .hero h1 { font-size: 46px; line-height: 1.1; margin: 0 0 16px; letter-spacing: -.5px; }
+  .hero h1 span { color: var(--orange); }
+  .hero p.lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); color: var(--text); background: var(--panel2); }
+  .btn:hover { border-color: var(--blue2); }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover { background: var(--blue2); }
+  .small { font-size: 14px; color: var(--muted); }
+  .hero .shot { background: #fff; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); overflow: hidden; border: 1px solid var(--line); }
+  .hero .shot img { display: block; width: 100%; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 32px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+  .dl .card { display: flex; flex-direction: column; gap: 10px; }
+  .dl .card .btn { align-self: flex-start; margin-top: auto; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--orange); text-transform: uppercase; letter-spacing: .6px; }
+
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  ol.steps li { counter-increment: s; position: relative; padding: 16px 18px 16px 64px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  ol.steps li::before { content: counter(s); position: absolute; left: 18px; top: 14px; width: 30px; height: 30px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700; display: grid; place-items: center; }
+  code { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 14px; font-family: Consolas, ui-monospace, monospace; overflow-wrap: anywhere; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  h3.col { margin: 0 0 14px; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+
+  .badge { display: inline-block; margin: 6px 0 0; padding: 8px 14px; border-radius: 10px; background: rgba(251,146,60,.12); border: 1px solid rgba(251,146,60,.4); font-size: 14px; color: var(--text); }
+  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .support { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .support .card ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+  .support .card li { margin-bottom: 6px; }
+  footer { border-top: 1px solid var(--line); padding: 32px 0; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+
+  @media (max-width: 820px) {
+    .hero .wrap, .two, .three, .support { grid-template-columns: 1fr; }
+    .grid, .dl { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 36px; }
+    header.top nav { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <img src="assets/icon.png" alt="">
+    <span class="name">DLeveryMaps</span>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="#install">Install</a>
+      <a href="#support">Support</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/CtrlAiDel/DLeveryMaps">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Every Rocket League workshop map, <span>in one click.</span></h1>
+      <p class="lead">DLeveryMaps is a BakkesMod plugin. It downloads every map from bakkesplugins.com and installs it where the Workshop Map Loader finds it.</p>
+      <div class="btns">
+        <a class="btn primary" href="downloads/DLeveryMaps_Setup.exe" download>Download for Windows</a>
+        <a class="btn bkp-link" href="https://bakkesplugins.com/">Get it on bakkesplugins.com</a>
+      </div>
+      <p class="small">Version 1.1.0 · Free and open source · Windows, BakkesMod required</p>
+      <p class="badge">A <b>bakkesplugins.com</b> plugin. Install it in one click from its plugin page, or with the installer below.</p>
+    </div>
+    <div class="shot"><img src="assets/setup.png" alt="DLeveryMaps Setup window"></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="sub">Press F2, open Plugins › DLeveryMaps and press <b>Download all maps</b>. You can keep playing while it works.</p>
+    <div class="grid">
+      <div class="card"><h3>The whole collection</h3><p>Reads every page of bakkesplugins.com/maps, then downloads and extracts each map into its own folder.</p></div>
+      <div class="card"><h3>Stays up to date</h3><p>Run it again later: maps you have are skipped, and maps changed on the site are updated.</p></div>
+      <div class="card"><h3>Finds your game</h3><p>Finds the mods folder from the Workshop Map Loader setting or your Steam or Epic install. You can also choose it yourself.</p></div>
+      <div class="card"><h3>No startup popups</h3><p>Keeps duplicate packages out of the game, so Rocket League never shows “Ambiguous package name”.</p></div>
+      <div class="card"><h3>Runs in the background</h3><p>Downloads 3 maps at a time by default, shows progress for each map, and <b>Stop</b> cancels cleanly.</p></div>
+      <div class="card"><h3>Every map, with its picture</h3><p>Browse the whole list in game: preview picture, author, size on disk and status of each map. Search by name or author, or show only installed, missing or blacklisted maps.</p></div>
+      <div class="card"><h3>Delete and blacklist</h3><p>Select the maps you don't want (Shift-click for a range) and click <b>Delete selected</b>. They are blacklisted, so <b>Download all maps</b> never brings them back. Changed your mind? <b>Remove from blacklist</b>.</p></div>
+      <div class="card"><h3>Console commands</h3><p><code>dlm_download_all</code>, <code>dlm_scan</code>, <code>dlm_delete &lt;id&gt;</code>, <code>dlm_blacklist &lt;id&gt;</code>, <code>dlm_unblacklist &lt;id&gt;</code>, <code>dlm_fix_duplicates</code>, <code>dlm_stop</code>…</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <h2>Download</h2>
+    <p class="sub">The plugin is the same everywhere. Choose how you want to install it.</p>
+    <div class="dl">
+      <div class="card">
+        <span class="tag">bakkesplugins.com</span>
+        <h3>From the plugin page</h3>
+        <p class="small">DLeveryMaps is listed on bakkesplugins.com. With BakkesMod running, click <b>Install</b> on its page and BakkesMod does the rest.</p>
+        <a class="btn primary bkp-link" href="https://bakkesplugins.com/">Open plugin page</a>
+      </div>
+      <div class="card">
+        <span class="tag">Installer</span>
+        <h3>Installer</h3>
+        <p class="small">DLeveryMaps_Setup.exe. It copies the plugin into BakkesMod, turns it on, and asks where your maps go.</p>
+        <a class="btn" href="downloads/DLeveryMaps_Setup.exe" download>Download .exe</a>
+      </div>
+      <div class="card">
+        <span class="tag">Manual</span>
+        <h3>Plugin + instructions</h3>
+        <p class="small">DLeveryMaps.zip contains the plugin DLL and a short INSTALL.txt.</p>
+        <a class="btn" href="downloads/DLeveryMaps.zip" download>Download .zip</a>
+      </div>
+      <div class="card">
+        <span class="tag">Plain file</span>
+        <h3>Plugin only</h3>
+        <p class="small">DLeveryMaps.dll, for people who already know where BakkesMod plugins go.</p>
+        <a class="btn" href="downloads/DLeveryMaps.dll" download>Download .dll</a>
+      </div>
+    </div>
+    <p class="small" style="margin-top:18px">The source code is on <a href="https://github.com/CtrlAiDel/DLeveryMaps">GitHub</a> under the MIT license.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>How to install</h2>
+    <p class="sub">Choose one way. You need <a href="https://bakkesmod.com">BakkesMod</a> installed and started at least once.</p>
+    <div class="three">
+      <div>
+        <h3 class="col">From bakkesplugins.com</h3>
+        <ol class="steps">
+          <li>Start <b>BakkesMod</b> (and Rocket League, if you like).</li>
+          <li>Open the <a class="bkp-link" href="https://bakkesplugins.com/">DLeveryMaps page on bakkesplugins.com</a> and click <b>Install</b>. If your browser asks to open BakkesMod, allow it.</li>
+          <li>Or, in game: press <b>F2</b>, go to <b>Plugins › Plugin Manager</b>, enter the plugin ID <span class="bkp-id">shown on its page</span> and click <b>Install</b>.</li>
+          <li>Press <b>F2</b>, open <b>Plugins › DLeveryMaps</b> and click <b>Download all maps</b>.</li>
+        </ol>
+      </div>
+      <div>
+        <h3 class="col">With the installer</h3>
+        <ol class="steps">
+          <li>Close Rocket League.</li>
+          <li>Run <b>DLeveryMaps_Setup.exe</b>, check the mods folder, and click <b>Install</b>.</li>
+          <li>Start Rocket League with BakkesMod and press <b>F2</b>. Open <b>Plugins › DLeveryMaps</b> and click <b>Download all maps</b>.</li>
+        </ol>
+      </div>
+      <div>
+        <h3 class="col">By hand</h3>
+        <ol class="steps">
+          <li>Close Rocket League.</li>
+          <li>Copy <code>DLeveryMaps.dll</code> into <code>%APPDATA%\bakkesmod\bakkesmod\plugins</code>.</li>
+          <li>Add <code>plugin load dleverymaps</code> to <code>cfg\plugins.cfg</code>, then start the game and press <b>F2</b>.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="support">
+  <div class="wrap">
+    <h2>Support</h2>
+    <p class="sub">Most problems are solved by one of these. Still stuck? Open an issue on <a href="https://github.com/CtrlAiDel/DLeveryMaps/issues">GitHub</a> or contact us at <a href="https://www.aidellm.com">www.aidellm.com</a>.</p>
+    <div class="support">
+      <div class="card">
+        <h3>DLeveryMaps is not in the F2 › Plugins list</h3>
+        <ul>
+          <li>Make sure BakkesMod is running and says “Injected” when Rocket League is open.</li>
+          <li>Press <b>F6</b> to open the BakkesMod console and type <code>plugin load dleverymaps</code>.</li>
+          <li>Check that <code>DLeveryMaps.dll</code> is in <code>%APPDATA%\bakkesmod\bakkesmod\plugins</code>. Some antivirus programs remove new DLLs; if yours did, restore the file and allow it.</li>
+          <li>To load it every time, <code>cfg\plugins.cfg</code> must contain <code>plugin load dleverymaps</code>. The installer and bakkesplugins.com add this line for you.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>The maps don't show in game</h3>
+        <ul>
+          <li>Play them with the <b>Workshop Map Loader</b> plugin, or any loader that reads the <code>mods</code> folder.</li>
+          <li>In <b>F2 › Plugins › DLeveryMaps</b>, check that the <b>Install folder</b> is your game's <code>…\rocketleague\TAGame\CookedPCConsole\mods</code> folder. Use <b>Browse...</b> to change it.</li>
+          <li>Restart Rocket League after a big download so it sees the new maps.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Windows warns about the installer</h3>
+        <ul>
+          <li>SmartScreen may say “Windows protected your PC” because the installer is new and unsigned. Click <b>More info › Run anyway</b>.</li>
+          <li>If you'd rather not run an .exe, install from bakkesplugins.com or by hand. The plugin is the same.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>“Ambiguous package name” or failed downloads</h3>
+        <ul>
+          <li>Click <b>Fix duplicates</b> in the plugin (console: <code>dlm_fix_duplicates</code>), then restart the game.</li>
+          <li>“No download” or “Failed (404)” means the map's file is missing on the site. Nothing is wrong on your side.</li>
+          <li>Check your free disk space: the full collection is about 18.6 GB of zips.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Update</h3>
+        <ul>
+          <li>From bakkesplugins.com, BakkesMod updates the plugin for you.</li>
+          <li>With the installer, run the new <b>DLeveryMaps_Setup.exe</b>. It updates in place.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Uninstall</h3>
+        <ul>
+          <li>F2 › Plugins › Plugin Manager › untick DLeveryMaps, or remove <code>plugin load dleverymaps</code> from <code>plugins.cfg</code>.</li>
+          <li>Delete <code>plugins\DLeveryMaps.dll</code>. Maps you downloaded stay in your <code>mods</code> folder until you delete them.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>FAQ</h2>
+    <p class="sub">&nbsp;</p>
+    <details><summary>How much disk space do I need?</summary><p>The full collection is about 18.6 GB of zips (December 2026), and more once extracted. Check your free space first.</p></details>
+    <details><summary>Do I need the Workshop Map Loader?</summary><p>DLeveryMaps installs the maps where the Workshop Map Loader looks for them. Use that plugin, or any loader that reads the <code>mods</code> folder, to play them.</p></details>
+    <details><summary>Some maps say “No download” or “Failed”.</summary><p>A few maps on the site have no download file, and a few links are dead. DLeveryMaps lists them and downloads all the others.</p></details>
+    <details><summary>I used BakkesAllMaps before. Will it download everything again?</summary><p>No. DLeveryMaps reads the old BakkesAllMaps record, so maps you already have are skipped. Remove the old plugin from <code>plugins.cfg</code> so the two don't both run.</p></details>
+    <details><summary>How do I get rid of maps I don't want?</summary><p>In <b>F2 › Plugins › DLeveryMaps</b>, click the maps in the list to select them, then <b>Delete selected...</b>. Keep “Blacklist them” ticked and they are never downloaded again. To keep a map's files but stop updates, use <b>Blacklist selected</b>. The list is saved in <code>%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\blacklist.txt</code>.</p></details>
+    <details><summary>Who made the maps?</summary><p>Their authors did. The maps are hosted on bakkesplugins.com, and DLeveryMaps only downloads them for you.</p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span><a href="https://dleverymaps.aidellm.com/">DLeveryMaps.aidellm.com</a> · By <b>WeConnected</b> from <a href="https://www.aidellm.com">www.aidellm.com</a></span>
+    <span>Not affiliated with Psyonix, Epic Games or BakkesMod.</span>
+  </div>
+</footer>
+
+<script>
+  // DLeveryMaps on bakkesplugins.com: put the real plugin page and ID here once it is listed.
+  const BKP_URL = "https://bakkesplugins.com/";
+  const BKP_ID = "";
+  document.querySelectorAll(".bkp-link").forEach(a => a.href = BKP_URL);
+  if (BKP_ID) document.querySelectorAll(".bkp-id").forEach(c => c.innerHTML = "<code>" + BKP_ID + "</code>");
+</script>
+</body>
+</html>
