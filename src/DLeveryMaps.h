@@ -13,7 +13,7 @@
 #include <mutex>
 #include <string>
 
-constexpr auto plugin_version = "1.2.0";
+constexpr auto plugin_version = "1.3.0";
 
 class DLeveryMaps : public BakkesMod::Plugin::BakkesModPlugin, public BakkesMod::Plugin::PluginSettingsWindow
 {
@@ -31,7 +31,12 @@ private:
 	void LoadSettings();
 	void SaveSettings();
 	void RenderMapList(const dlm::Snapshot& s);
-	void RenderLocalList(const dlm::Snapshot& s);
+	void RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly);
+	void RenderBubble();
+	void ShowBubble(const std::string& text, bool good);
+	void LoadFavorites();
+	void SaveFavorites();
+	void SetFavorite(const std::string& name, bool on);
 	void RenderSiteList(const dlm::Snapshot& s);
 	void RenderDeletePopup(const dlm::Snapshot& s);
 	void* ThumbTexture(const std::string& key, const dlm::ThumbSource& src);
@@ -44,7 +49,12 @@ private:
 	char filterBuf_[128] = {};
 	int workers_ = 3;
 	bool updateInstalled_ = true;
-	int mode_ = 0;              // 0: your maps, 1: all maps on the site
+	int mode_ = 0;              // 0: your maps, 1: all maps on the site, 2: favorites
+	std::set<std::string> favorites_; // map names under mods, saved in favorites.txt
+	std::string bubble_;
+	bool bubbleGood_ = true;
+	float bubbleX_ = 0, bubbleY_ = 0;
+	double bubbleUntil_ = 0;
 	int view_ = 0;              // site list filter, see kViews in DLeveryMaps.cpp
 	bool showPictures_ = true;
 	bool blacklistOnDelete_ = true;

@@ -17,7 +17,9 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 - Finds the `mods` folder on its own (Workshop Map Loader setting, Steam or Epic install), or you choose it with **Browse...**.
 - Avoids the "Ambiguous package name" popup: a map whose package name is already used is not installed, and extra copies are moved out of the game.
 - **Show your maps**: every map in your mods folder with its preview picture. **Double-click a map to play it in freeplay.**
-- Right-click a map to **share** its link with a friend, delete it, or blacklist it.
+- Click a map's link to copy it for a friend (a bubble confirms it). A **Creator** column shows who made each map.
+- **Favorites**: click the star next to a map (or right-click it) and find it in the **Favorites** tab.
+- Right-click a map to share it, or **Delete & blacklist** it in one click when it crashes or you don't like it.
 - **Show all maps on the site**: every map on bakkesplugins.com with its picture, author, size on disk and status.
 - **Delete selected** removes the maps you don't want and blacklists them, so they are never downloaded again.
 - You can keep playing while it downloads. **Stop** cancels cleanly.
@@ -54,11 +56,15 @@ the map's address, `bakkesplugins.com/maps/<id>`.
 (from bakkesplugins.com, or a picture inside the map's folder). It works without scanning the site.
 
 - **Double-click** a map to play it in freeplay (BakkesMod's `load_workshop`). Leave online matches first.
-- Click to select, Ctrl-click to add one, Shift-click for a range.
-- Right-click: **Play in freeplay**, **Share: copy the map's link** (its bakkesplugins.com page, to send to a friend),
-  **Copy the direct download link**, **Open on bakkesplugins.com**, **Open its folder**, **Delete...**, **Blacklist**.
+- Columns: picture, **Map** (with its size), **Creator**, and **Link**. Click the link to copy it: a small bubble
+  says "Link copied!", ready to paste to a friend. Creators come from bakkesplugins.com (read in the background and kept).
+- Click the **star** to add a map to your favorites. The **Favorites** tab lists only those maps
+  (saved in `data\DLeveryMaps\favorites.txt`).
+- Click to select, Ctrl-click to add one, Shift-click for a range. **Add to favorites** works on the selection too.
+- Right-click: **Play in freeplay**, **Add to favorites**, **Share: copy the map's link**, **Copy the direct download link**,
+  **Open on bakkesplugins.com**, **Open its folder**, **Delete & blacklist**, **Delete...**, **Blacklist**.
 
-Use it when a map crashes or you don't like it: **Delete...** with **Blacklist them** ticked removes it for good.
+When a map crashes or you don't like it: right-click it > **Delete & blacklist**. It is deleted at once and never downloaded again.
 
 ### All maps on the site
 

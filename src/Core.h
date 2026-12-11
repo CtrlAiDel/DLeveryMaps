@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -100,11 +101,17 @@ bool ExtractZip(const fs::path& zip, const fs::path& destDir, std::string& err);
 bool ConvertToPng(const fs::path& in, const fs::path& out, unsigned maxWidth, std::string& err);
 
 // ---- Preview pictures ----
+// Title and creator of a site map, read from its page.
+struct PageInfo {
+	std::string title, author;
+};
+
 // Where a preview comes from: a picture url, a map page to read it from, or a file on disk.
 struct ThumbSource {
 	std::string imageUrl;
 	int pageId = 0;
 	std::string localFile; // UTF-8
+	bool infoOnly = false; // only read the page for PageInfo
 };
 
 // Makes small previews of the maps in the background, into <folder>\<key>.png.
@@ -115,6 +122,8 @@ public:
 	// The PNG when it is on disk; otherwise queues it (newest request first) and returns empty.
 	// key: letters, digits, '_' and '-' only.
 	fs::path Get(const std::string& key, const ThumbSource& src);
+	// Title and creator of map <id>: true when known; otherwise reads its page in the background (if ask).
+	bool Info(int id, PageInfo& out, bool ask = true);
 
 private:
 	void Worker();
@@ -124,6 +133,10 @@ private:
 	fs::path folder_;
 	std::map<std::string, St> state_;
 	std::vector<std::pair<std::string, ThumbSource>> queue_; // back = next
+	std::map<int, PageInfo> info_;   // saved in <folder>\info.tsv
+	std::set<int> infoAsked_;
+	void StartThreads();
+	void SaveInfo(int id, const PageInfo& pi); // mtx_ held
 	std::vector<std::thread> threads_;
 	bool stop_ = false;
 	std::atomic<bool> cancel_{false};

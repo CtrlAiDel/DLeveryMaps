@@ -15,7 +15,8 @@ Several maps on the site are re-uploads of the same file, and two packages with 
 
 Every map, your choice
 - "Show your maps" lists the maps in your mods folder with their preview pictures. Double-click one to play it in freeplay.
-- Right-click a map to share its link with a friend, delete it, or blacklist it.
+- See who created each map, click a map's link to copy it for a friend, and star your favorites (Favorites tab).
+- Right-click a map to share it, or "Delete & blacklist" it in one click when it crashes or you don't like it.
 - "Show all maps on the site" lists every map on bakkesplugins.com with its picture, author, size on disk and status.
 - Select the maps you don't want and press "Delete selected". They are blacklisted, so "Download all maps" never brings them back. "Remove from blacklist" undoes it.
 

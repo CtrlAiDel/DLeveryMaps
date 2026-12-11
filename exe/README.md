@@ -52,6 +52,6 @@ To redraw the icon: `python make_icon.py app.ico` (writes `app.ico` and `app_pre
 ## Version
 
 Bump it in `Setup.rc` (`FILEVERSION`, `PRODUCTVERSION`, `FileVersion`, `ProductVersion`), in the footer text
-of `Setup.cpp` ("Version 1.2"), `kVersion` in `Setup.cpp`, and `plugin_version` in `src\DLeveryMaps.h`.
+of `Setup.cpp` ("Version 1.3"), `kVersion` in `Setup.cpp`, and `plugin_version` in `src\DLeveryMaps.h`.
 
 The installer is unsigned, so Windows SmartScreen may warn about it ("More info > Run anyway").

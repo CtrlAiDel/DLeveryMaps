@@ -18,7 +18,7 @@ namespace fs = std::filesystem;
 
 static const wchar_t* kTitle = L"DLeveryMaps Setup";
 enum { ID_EDIT = 100, ID_BROWSE = 101, ID_UNINSTALL = 102 };
-static const wchar_t* kVersion = L"1.2.0";
+static const wchar_t* kVersion = L"1.3.0";
 static const wchar_t* kUninstallKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DLeveryMaps";
 
 static HINSTANCE g_inst;
@@ -682,7 +682,7 @@ static void Paint(HDC dc)
 	RECT foot = {0, rc.bottom - S(kFooter), w, rc.bottom};
 	Fill(dc, foot, cFooter);
 	Fill(dc, {0, foot.top, w, foot.top + 1}, cLine);
-	Text(dc, g_fSmall, cGray, {x, foot.top, w - x, foot.bottom}, L"Version 1.2  \u00B7  DLeveryMaps.aidellm.com", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+	Text(dc, g_fSmall, cGray, {x, foot.top, w - x, foot.bottom}, L"Version 1.3  \u00B7  DLeveryMaps.aidellm.com", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 }
 
 static HFONT MakeFont(const wchar_t* face, int pt, int weight = FW_NORMAL)

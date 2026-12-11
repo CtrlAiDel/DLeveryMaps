@@ -13,6 +13,7 @@
 #include <shobjidl.h>
 
 #include <cstring>
+#include <cmath>
 #include <fstream>
 #include <thread>
 
@@ -73,6 +74,7 @@ void DLeveryMaps::onLoad()
 	mgr_.SetUpdateInstalled(updateInstalled_);
 	mgr_.SetDataFolder(settingsFile_.parent_path());
 	thumbs_.SetFolder(settingsFile_.parent_path() / L"pictures");
+	LoadFavorites();
 
 	auto gw = gameWrapper;
 	mgr_.onFinished = [gw](const std::string& summary) {
@@ -135,7 +137,7 @@ void DLeveryMaps::LoadSettings()
 		else if (k == "workers") workers_ = std::max(1, std::min(dlm::Manager::kMaxWorkers, atoi(v.c_str())));
 		else if (k == "update_installed") updateInstalled_ = v == "1";
 		else if (k == "show_pictures") showPictures_ = v == "1";
-		else if (k == "mode") mode_ = v == "1" ? 1 : 0;
+		else if (k == "mode") mode_ = std::max(0, std::min(2, atoi(v.c_str())));
 		else if (k == "view") view_ = std::max(0, std::min((int)IM_ARRAYSIZE(kViews) - 1, atoi(v.c_str())));
 		else if (k == "blacklist_on_delete") blacklistOnDelete_ = v == "1";
 	}
@@ -424,17 +426,109 @@ static std::string MapPage(int id) { return "https://bakkesplugins.com/maps/" + 
 void DLeveryMaps::CopyText(const std::string& text, const std::string& what)
 {
 	std::wstring w = dlm::U8Path(text).wstring();
+	bool ok = false;
 	if (OpenClipboard(nullptr)) {
 		EmptyClipboard();
 		if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (w.size() + 1) * sizeof(wchar_t))) {
 			memcpy(GlobalLock(h), w.c_str(), (w.size() + 1) * sizeof(wchar_t));
 			GlobalUnlock(h);
-			if (!SetClipboardData(CF_UNICODETEXT, h)) GlobalFree(h);
+			ok = SetClipboardData(CF_UNICODETEXT, h) != nullptr;
+			if (!ok) GlobalFree(h);
 		}
 		CloseClipboard();
 	}
-	notice_ = what + " copied: " + text;
-	noticeUntil_ = ImGui::GetTime() + 6;
+	ShowBubble(ok ? what + " copied! Paste it to a friend." : "Could not copy the link.", ok);
+}
+
+void DLeveryMaps::ShowBubble(const std::string& text, bool good)
+{
+	ImVec2 m = ImGui::GetMousePos();
+	bubble_ = text;
+	bubbleGood_ = good;
+	bubbleX_ = m.x + 14;
+	bubbleY_ = m.y - 34;
+	bubbleUntil_ = ImGui::GetTime() + 1.8;
+}
+
+// The little "Link copied!" bubble next to where the player clicked. It fades out.
+void DLeveryMaps::RenderBubble()
+{
+	double left = bubbleUntil_ - ImGui::GetTime();
+	if (left <= 0) return;
+	float alpha = left < 0.4 ? (float)(left / 0.4) : 1.f;
+	ImGui::SetNextWindowPos(ImVec2(bubbleX_, bubbleY_));
+	ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.f);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12, 7));
+	ImGui::PushStyleColor(ImGuiCol_PopupBg, bubbleGood_ ? ImVec4(0.13f, 0.55f, 0.27f, 0.97f) : ImVec4(0.6f, 0.2f, 0.2f, 0.97f));
+	ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1, 1, 1, 0.35f));
+	ImGui::BeginTooltip();
+	ImGui::TextColored(ImVec4(1, 1, 1, 1), "%s", bubble_.c_str());
+	ImGui::EndTooltip();
+	ImGui::PopStyleColor(2);
+	ImGui::PopStyleVar(3);
+}
+
+void DLeveryMaps::LoadFavorites()
+{
+	favorites_.clear();
+	std::ifstream in(settingsFile_.parent_path() / L"favorites.txt");
+	std::string line;
+	while (in && std::getline(in, line)) {
+		if (!line.empty() && line.back() == '\r') line.pop_back();
+		if (!line.empty() && line[0] != '#') favorites_.insert(line);
+	}
+}
+
+void DLeveryMaps::SaveFavorites()
+{
+	std::error_code ec;
+	fs::create_directories(settingsFile_.parent_path(), ec);
+	std::ofstream out(settingsFile_.parent_path() / L"favorites.txt", std::ios::trunc | std::ios::binary);
+	out << "# DLeveryMaps favorites: one map folder (under mods) per line\n";
+	for (auto& f : favorites_) out << f << "\n";
+}
+
+void DLeveryMaps::SetFavorite(const std::string& name, bool on)
+{
+	if (on) favorites_.insert(name);
+	else favorites_.erase(name);
+	SaveFavorites();
+}
+
+// A star you can click: filled yellow for a favorite, an outline otherwise.
+static bool StarButton(bool on)
+{
+	const float size = 20;
+	ImVec2 p = ImGui::GetCursorScreenPos();
+	bool clicked = ImGui::InvisibleButton("star", ImVec2(size, size));
+	bool hover = ImGui::IsItemHovered();
+	ImVec2 c(p.x + size / 2, p.y + size / 2 + 1);
+	ImVec2 pts[10];
+	for (int i = 0; i < 10; ++i) {
+		float r = (i % 2 == 0) ? size * 0.48f : size * 0.2f;
+		float a = -1.5707963f + i * 0.6283185f;
+		pts[i] = ImVec2(c.x + cosf(a) * r, c.y + sinf(a) * r);
+	}
+	ImDrawList* dl = ImGui::GetWindowDrawList();
+	ImU32 col = on ? IM_COL32(255, 200, 40, 255) : (hover ? IM_COL32(255, 220, 120, 255) : IM_COL32(150, 150, 160, 255));
+	if (on || hover)
+		for (int i = 0; i < 10; ++i) dl->AddTriangleFilled(c, pts[i], pts[(i + 1) % 10], on ? col : IM_COL32(255, 220, 120, 70));
+	dl->AddPolyline(pts, 10, col, true, 1.5f);
+	if (hover) ImGui::SetTooltip(on ? "Remove from favorites" : "Add to favorites");
+	return clicked;
+}
+
+// A link: blue, underlined on hover, hand cursor. Returns true when clicked.
+static bool Link(const char* text)
+{
+	ImGui::TextColored(ImVec4(0.45f, 0.75f, 1, 1), "%s", text);
+	if (!ImGui::IsItemHovered()) return false;
+	ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+	ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+	ImGui::GetWindowDrawList()->AddLine(ImVec2(a.x, b.y), b, IM_COL32(115, 190, 255, 255));
+	ImGui::SetTooltip("Click to copy the link");
+	return ImGui::IsMouseClicked(0);
 }
 
 void DLeveryMaps::PlayMap(const dlm::LocalMap& m)
@@ -449,8 +543,7 @@ void DLeveryMaps::PlayMap(const dlm::LocalMap& m)
 		cm->executeCommand("closemenu settings");
 		cm->executeCommand("load_workshop \"" + path + "\"");
 	});
-	notice_ = "Starting " + title + " in freeplay...";
-	noticeUntil_ = ImGui::GetTime() + 6;
+	ShowBubble("Starting " + title + "...", true);
 }
 
 // A picture cell: the texture, a grey box while it loads, or the hover zoom.
@@ -482,25 +575,28 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 			it = now - it->second.lastUsed > 10 ? textures_.erase(it) : std::next(it);
 
 	ImGui::Separator();
-	uint64_t yourBytes = 0;
-	for (auto& m : s.local) yourBytes += m.bytes;
-	char yourLabel[64];
+	int favCount = 0;
+	for (auto& m : s.local) favCount += favorites_.count(m.name) ? 1 : 0;
+	char yourLabel[64], favLabel[64];
 	snprintf(yourLabel, sizeof(yourLabel), "Show your maps (%d)", (int)s.local.size());
-	auto tab = [&](const char* label, int mode) {
+	snprintf(favLabel, sizeof(favLabel), "Favorites (%d)", favCount);
+	auto tab = [&](const char* label, int mode, float width) {
 		bool on = mode_ == mode;
 		if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-		if (ImGui::Button(label, ImVec2(200, 26)) && !on) {
+		if (ImGui::Button(label, ImVec2(width, 26)) && !on) {
 			mode_ = mode;
 			SaveSettings();
-			if (mode == 0 && !s.busy) mgr_.StartLocalScan();
+			if (mode != 1 && !s.busy) mgr_.StartLocalScan();
 		}
 		if (on) ImGui::PopStyleColor();
 	};
-	tab(yourLabel, 0);
+	tab(yourLabel, 0, 180);
 	ImGui::SameLine();
-	tab("Show all maps on the site", 1);
+	tab(favLabel, 2, 130);
+	ImGui::SameLine();
+	tab("Show all maps on the site", 1, 200);
 	ImGui::SameLine(0, 20);
-	ImGui::PushItemWidth(200);
+	ImGui::PushItemWidth(180);
 	ImGui::InputText("Search", filterBuf_, sizeof(filterBuf_));
 	ImGui::PopItemWidth();
 	ImGui::SameLine();
@@ -508,30 +604,48 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 
 	if (noticeUntil_ > now) ImGui::TextColored(blue, "%s", notice_.c_str());
 
-	if (mode_ == 0) RenderLocalList(s);
-	else RenderSiteList(s);
+	if (mode_ == 1) RenderSiteList(s);
+	else RenderLocalList(s, mode_ == 2);
 	RenderDeletePopup(s);
+	RenderBubble();
 }
 
-void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s)
+void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 {
-	const ImVec4 grey(0.6f, 0.6f, 0.6f, 1), purple(0.75f, 0.6f, 1, 1), green(0.4f, 0.9f, 0.4f, 1);
+	const ImVec4 grey(0.6f, 0.6f, 0.6f, 1), purple(0.75f, 0.6f, 1, 1), yellow(1, 0.85f, 0.3f, 1);
+
+	// Creator and title: from the site list, else from the map's page (read in the background, kept on disk).
+	auto infoOf = [&](const dlm::LocalMap& m, bool ask) {
+		dlm::PageInfo pi{m.title, m.author};
+		dlm::PageInfo page;
+		if (m.id > 0 && m.author.empty() && thumbs_.Info(m.id, page, ask)) {
+			pi.author = page.author;
+			if (m.title == m.name && !page.title.empty()) pi.title = page.title;
+		}
+		return pi;
+	};
+
 	std::string filter = ToLower(filterBuf_);
 	std::vector<int> rows;
 	uint64_t total = 0;
 	for (int i = 0; i < (int)s.local.size(); ++i) {
 		auto& m = s.local[i];
+		if (favoritesOnly && !favorites_.count(m.name)) continue;
 		total += m.bytes;
-		if (!filter.empty() && ToLower(m.title).find(filter) == std::string::npos &&
-		    ToLower(m.author).find(filter) == std::string::npos && ToLower(m.name).find(filter) == std::string::npos)
-			continue;
+		if (!filter.empty()) {
+			dlm::PageInfo pi = infoOf(m, false);
+			if (ToLower(pi.title).find(filter) == std::string::npos && ToLower(pi.author).find(filter) == std::string::npos &&
+			    ToLower(m.name).find(filter) == std::string::npos)
+				continue;
+		}
 		rows.push_back(i);
 	}
 	std::map<std::string, const dlm::LocalMap*> byName;
 	for (auto& m : s.local) byName[m.name] = &m;
 	for (auto it = localSel_.begin(); it != localSel_.end();) it = byName.count(*it) ? std::next(it) : localSel_.erase(it);
 
-	ImGui::Text("%d maps, %s", (int)s.local.size(), FormatBytes(total).c_str());
+	ImGui::Text(favoritesOnly ? "%d favorite maps, %s" : "%d maps, %s", (int)(favoritesOnly ? rows.size() : s.local.size()),
+	            FormatBytes(total).c_str());
 	ImGui::SameLine();
 	if (!s.busy && ImGui::SmallButton("Refresh")) mgr_.StartLocalScan();
 	ImGui::SameLine();
@@ -539,6 +653,13 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s)
 	if (!localSel_.empty()) {
 		ImGui::SameLine(0, 20);
 		ImGui::Text("%d selected", (int)localSel_.size());
+		bool allFav = true;
+		for (auto& n : localSel_) allFav &= favorites_.count(n) > 0;
+		ImGui::SameLine();
+		if (ImGui::Button(allFav ? "Remove from favorites" : "Add to favorites")) {
+			for (auto& n : localSel_) SetFavorite(n, !allFav);
+			ShowBubble(allFav ? "Removed from favorites" : "Added to favorites", true);
+		}
 		if (!s.busy) {
 			ImGui::SameLine();
 			if (ImGui::Button("Delete selected...")) {
@@ -564,7 +685,7 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s)
 			}
 		}
 	}
-	ImGui::TextColored(grey, "Double-click a map to play it in freeplay. Right-click it to share, delete or blacklist it.");
+	ImGui::TextColored(grey, "Double-click a map to play it. Click its link to copy it. Click the star to add it to your favorites. Right-click for more.");
 
 	if (!s.localScanned) {
 		ImGui::TextColored(grey, s.busy ? "Reading your mods folder..." : "Press Refresh to list the maps in your mods folder.");
@@ -574,27 +695,47 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s)
 		ImGui::TextColored(grey, "No maps in this mods folder yet. Click \"Download all maps\" above.");
 		return;
 	}
+	if (favoritesOnly && rows.empty() && filter.empty()) {
+		ImGui::Spacing();
+		ImGui::TextColored(yellow, "No favorites yet.");
+		ImGui::TextColored(grey, "In \"Show your maps\", click the star next to a map, or right-click it > Add to favorites.");
+		return;
+	}
 
 	const float thumbW = 128, thumbH = 72;
 	const float lineH = ImGui::GetTextLineHeightWithSpacing();
 	const float rowH = showPictures_ ? thumbH : lineH * 2;
-	ImGui::BeginChild("yours", ImVec2(0, showPictures_ ? 440.f : 340.f), true);
-	ImGui::Columns(3, "yourcols");
+	ImGui::BeginChild(favoritesOnly ? "favs" : "yours", ImVec2(0, showPictures_ ? 440.f : 340.f), true);
+	ImGui::Columns(4, "yourcols");
 	static bool widthsSet = false, widthsWithPictures = false;
 	if (!widthsSet || widthsWithPictures != showPictures_) {
 		ImGui::SetColumnWidth(0, showPictures_ ? thumbW + 16 : 8);
-		ImGui::SetColumnWidth(1, 430);
+		ImGui::SetColumnWidth(1, 380);
+		ImGui::SetColumnWidth(2, 170);
 		widthsSet = true;
 		widthsWithPictures = showPictures_;
 	}
+	// Column titles
+	ImGui::NextColumn();
+	ImGui::TextColored(grey, "Map");
+	ImGui::NextColumn();
+	ImGui::TextColored(grey, "Creator");
+	ImGui::NextColumn();
+	ImGui::TextColored(grey, "Link (click to copy)");
+	ImGui::NextColumn();
+	ImGui::Separator();
+
 	int clickedRow = -1, playRow = -1;
 	ImGuiListClipper clipper((int)rows.size(), rowH + ImGui::GetStyle().ItemSpacing.y);
 	while (clipper.Step()) {
 		for (int r = clipper.DisplayStart; r < clipper.DisplayEnd; ++r) {
 			auto& m = s.local[rows[r]];
+			dlm::PageInfo info = infoOf(m, true);
+			bool fav = favorites_.count(m.name) > 0;
 			ImGui::PushID(m.name.c_str());
 			bool sel = localSel_.count(m.name) > 0;
 
+			// picture
 			ImGui::Dummy(ImVec2(0, rowH));
 			if (showPictures_) {
 				ImGui::SameLine(0, 0);
@@ -605,12 +746,22 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s)
 			}
 			ImGui::NextColumn();
 
-			if (ImGui::Selectable(m.title.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick)) {
+			// star + title, then size
+			if (StarButton(fav)) {
+				SetFavorite(m.name, !fav);
+				ShowBubble(fav ? "Removed from favorites" : "Added to favorites", true);
+			}
+			ImGui::SameLine();
+			if (ImGui::Selectable(info.title.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick)) {
 				clickedRow = r;
 				if (ImGui::IsMouseDoubleClicked(0)) playRow = r;
 			}
 			if (ImGui::BeginPopupContextItem("ctx")) {
 				if (ImGui::MenuItem("Play in freeplay")) playRow = r;
+				if (ImGui::MenuItem(fav ? "Remove from favorites" : "Add to favorites")) {
+					SetFavorite(m.name, !fav);
+					ShowBubble(fav ? "Removed from favorites" : "Added to favorites", true);
+				}
 				ImGui::Separator();
 				if (m.id > 0) {
 					if (ImGui::MenuItem("Share: copy the map's link")) CopyText(MapPage(m.id), "Link");
@@ -626,8 +777,16 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s)
 				}
 				if (!s.busy) {
 					ImGui::Separator();
+					if (m.id > 0) {
+						if (ImGui::MenuItem("Delete & blacklist")) {
+							mgr_.StartDelete({{m.id, m.name, info.title}}, true);
+							localSel_.erase(m.name);
+							ShowBubble("Deleted and blacklisted: " + info.title, true);
+						}
+						if (ImGui::IsItemHovered()) ImGui::SetTooltip("Deletes it now and never downloads it again.\nFor maps that crash or that you don't like.");
+					}
 					if (ImGui::MenuItem("Delete...")) {
-						pendingDelete_ = {{{m.id, m.name, m.title}, m.bytes}};
+						pendingDelete_ = {{{m.id, m.name, info.title}, m.bytes}};
 						openDeletePopup_ = true;
 					}
 					if (m.id > 0) {
@@ -641,15 +800,26 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s)
 				ImGui::EndPopup();
 			}
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Double-click to play\n%s", m.mapFile.c_str());
-			std::string sub = m.author.empty() ? "" : "by " + m.author + "  -  ";
-			sub += FormatBytes(m.bytes);
-			if (m.title != m.name) sub += "  -  " + m.name;
+			std::string sub = FormatBytes(m.bytes);
+			if (info.title != m.name) sub += "  -  " + m.name;
 			ImGui::TextColored(grey, "%s", sub.c_str());
 			ImGui::NextColumn();
 
+			// creator
+			if (!info.author.empty()) ImGui::TextUnformatted(info.author.c_str());
+			else if (m.id == 0) ImGui::TextColored(grey, "You (not from the site)");
+			else ImGui::TextColored(grey, "...");
+			ImGui::NextColumn();
+
+			// link
+			if (m.id > 0) {
+				char link[64];
+				snprintf(link, sizeof(link), "bakkesplugins.com/maps/%d", m.id);
+				if (Link(link)) CopyText(MapPage(m.id), "Link");
+			} else {
+				ImGui::TextColored(grey, "No link");
+			}
 			if (m.blacklisted) ImGui::TextColored(purple, "Blacklisted");
-			else if (m.id > 0) ImGui::TextColored(green, "bakkesplugins.com/maps/%d", m.id);
-			else ImGui::TextColored(grey, "Added by you");
 			ImGui::NextColumn();
 			ImGui::PopID();
 		}
@@ -787,6 +957,11 @@ void DLeveryMaps::RenderSiteList(const dlm::Snapshot& s)
 					ShellExecuteW(nullptr, L"open", (dlm::U8Path(pathBuf_) / dlm::U8Path(m.folder)).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 				if (!s.busy) {
 					ImGui::Separator();
+					if (m.diskBytes > 0 && ImGui::MenuItem("Delete & blacklist")) {
+						mgr_.StartDelete({{m.id, m.folder, m.title}}, true);
+						selected_.erase(m.id);
+						ShowBubble("Deleted and blacklisted: " + m.title, true);
+					}
 					if (m.diskBytes > 0 && ImGui::MenuItem("Delete...")) {
 						pendingDelete_ = {{{m.id, m.folder, m.title}, m.diskBytes}};
 						openDeletePopup_ = true;
