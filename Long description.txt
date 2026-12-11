@@ -26,7 +26,10 @@ Good to know
 - Console commands: dlm_scan, dlm_download_all, dlm_fix_duplicates, dlm_delete_duplicates, dlm_stop, dlm_delete <id>, dlm_blacklist <id>, dlm_unblacklist <id>.
 
 Install
-Copy DLeveryMaps.dll into %APPDATA%\bakkesmod\bakkesmod\plugins and add "plugin load dleverymaps" to cfg\plugins.cfg, or run DLeveryMaps_Setup.exe from DLeveryMaps.aidellm.com. The setup also uninstalls (Settings > Apps > Installed apps).
+- With BakkesMod running, click "Install" on this page. BakkesMod installs the plugin and keeps it up to date.
+- Or, in game: press F2, go to Plugins > Plugin Manager, enter the plugin ID 933 and click "Install".
+- Then press F2, open Plugins > DLeveryMaps and press "Download all maps".
+Other ways (by hand, or an optional Windows installer) are on DLeveryMaps.aidellm.com.
 
 Maps are made by their authors and hosted on bakkesplugins.com. DLeveryMaps only downloads them for you.
 Open source (MIT).
