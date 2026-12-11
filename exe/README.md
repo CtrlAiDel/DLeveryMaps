@@ -29,7 +29,6 @@ lists, plus `<rocketleague>\DLeveryMaps_duplicates`. Maps you added yourself are
 | `Setup.rc`, `resource.h` | Resources: icon, manifest, version info, and the plugin DLL embedded as `RCDATA` |
 | `setup.manifest` | Common controls v6, DPI awareness, runs as the user (no admin) |
 | `app.ico`, `app_preview.png` | The icon, drawn by `make_icon.py` (Python + Pillow) |
-| `INSTALL.txt` | Manual install note shipped in `DLeveryMaps.zip` |
 | `build-downloads.bat` | Builds everything below |
 
 ## Build
@@ -42,7 +41,7 @@ It builds, into `Website\downloads\`:
 
 1. `DLeveryMaps.dll`: the plugin, from this repository (CMake + Ninja, Release).
 2. `DLeveryMaps_Setup.exe`: `Setup.rc` embeds that same DLL, so build the plugin first (the script does).
-3. `DLeveryMaps.zip`: the DLL + `INSTALL.txt`.
+3. `DLeveryMaps.zip`: the DLL only.
 
 Intermediate files go to `exe\obj\`. The built files are not kept in git: they are attached to each
 [GitHub release](https://github.com/CtrlAiDel/DLeveryMaps/releases) and uploaded with the website.
