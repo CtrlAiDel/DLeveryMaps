@@ -1,0 +1,1 @@
+BakkesMod plugin for Rocket League that downloads and installs every workshop map from bakkesplugins.com in one click. By WeConnected - www.aidellm.com
