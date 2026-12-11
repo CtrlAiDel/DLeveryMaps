@@ -103,6 +103,7 @@ void DLeveryMaps::onLoad()
 	                              "DLeveryMaps: stop the current job", PERMISSION_ALL);
 
 	// Two packages with the same file name make the game show "Ambiguous package name" at startup.
+	// The job also lists the player's maps.
 	if (pathBuf_[0]) mgr_.StartFixDuplicates();
 
 	cvarManager->log("DLeveryMaps loaded. Open F2 > Plugins > DLeveryMaps. Install folder: " +
@@ -131,9 +132,10 @@ void DLeveryMaps::LoadSettings()
 		if (eq == std::string::npos) continue;
 		std::string k = line.substr(0, eq), v = line.substr(eq + 1);
 		if (k == "install_path") { strncpy_s(pathBuf_, v.c_str(), _TRUNCATE); pathConfirmed_ = !v.empty(); }
-		else if (k == "workers") workers_ = std::max(1, std::min(6, atoi(v.c_str())));
+		else if (k == "workers") workers_ = std::max(1, std::min(dlm::Manager::kMaxWorkers, atoi(v.c_str())));
 		else if (k == "update_installed") updateInstalled_ = v == "1";
 		else if (k == "show_pictures") showPictures_ = v == "1";
+		else if (k == "mode") mode_ = v == "1" ? 1 : 0;
 		else if (k == "view") view_ = std::max(0, std::min((int)IM_ARRAYSIZE(kViews) - 1, atoi(v.c_str())));
 		else if (k == "blacklist_on_delete") blacklistOnDelete_ = v == "1";
 	}
@@ -148,6 +150,7 @@ void DLeveryMaps::SaveSettings()
 	out << "workers=" << workers_ << "\n";
 	out << "update_installed=" << (updateInstalled_ ? 1 : 0) << "\n";
 	out << "show_pictures=" << (showPictures_ ? 1 : 0) << "\n";
+	out << "mode=" << mode_ << "\n";
 	out << "view=" << view_ << "\n";
 	out << "blacklist_on_delete=" << (blacklistOnDelete_ ? 1 : 0) << "\n";
 }
@@ -160,6 +163,7 @@ void DLeveryMaps::ApplyPath()
 	mgr_.SetModsFolder(dlm::U8Path(p));
 	pathConfirmed_ = true;
 	SaveSettings();
+	if (!mgr_.Busy()) mgr_.StartLocalScan();
 }
 
 void DLeveryMaps::BrowseForFolder()
@@ -255,7 +259,7 @@ void DLeveryMaps::RenderSettings()
 
 	// ---- options
 	ImGui::PushItemWidth(150);
-	if (ImGui::SliderInt("Parallel downloads", &workers_, 1, 6)) { mgr_.SetWorkers(workers_); SaveSettings(); }
+	if (ImGui::SliderInt("Parallel downloads", &workers_, 1, dlm::Manager::kMaxWorkers)) { mgr_.SetWorkers(workers_); SaveSettings(); }
 	ImGui::PopItemWidth();
 	ImGui::SameLine(0, 30);
 	if (ImGui::Checkbox("Re-download maps updated on the site", &updateInstalled_)) {
@@ -379,28 +383,96 @@ void DLeveryMaps::RenderSettings()
 	ImGui::EndChild();
 }
 
-void* DLeveryMaps::ThumbTexture(const dlm::MapEntry& m)
+void* DLeveryMaps::ThumbTexture(const std::string& key, const dlm::ThumbSource& src)
 {
+	if (key.empty()) return nullptr;
 	double now = ImGui::GetTime();
-	auto it = textures_.find(m.id);
+	auto it = textures_.find(key);
 	if (it != textures_.end()) {
 		it->second.lastUsed = now;
 		return it->second.img->GetImGuiTex();
 	}
 	// A few new textures per frame, so scrolling stays smooth.
 	if (texturesLoadedThisFrame_ >= 6) return nullptr;
-	fs::path png = thumbs_.Get(m.id, m.image);
+	fs::path png = thumbs_.Get(key, src);
 	if (png.empty()) return nullptr;
 	++texturesLoadedThisFrame_;
 	auto img = std::make_shared<ImageWrapper>(png, false, true);
-	textures_[m.id] = {img, now};
+	textures_[key] = {img, now};
 	return img->GetImGuiTex();
+}
+
+// The picture of a map: from the site when we know its id, else a picture inside its folder.
+static std::string LocalKey(const dlm::LocalMap& m, dlm::ThumbSource& src)
+{
+	if (m.id > 0) {
+		src.imageUrl = m.image;
+		src.pageId = m.id;
+		return std::to_string(m.id);
+	}
+	if (m.preview.empty()) return {};
+	src.localFile = m.preview;
+	uint32_t h = 2166136261u; // FNV-1a of the folder name
+	for (unsigned char c : m.name) h = (h ^ c) * 16777619u;
+	char buf[16];
+	snprintf(buf, sizeof(buf), "f_%08x", h);
+	return buf;
+}
+
+static std::string MapPage(int id) { return "https://bakkesplugins.com/maps/" + std::to_string(id); }
+
+void DLeveryMaps::CopyText(const std::string& text, const std::string& what)
+{
+	std::wstring w = dlm::U8Path(text).wstring();
+	if (OpenClipboard(nullptr)) {
+		EmptyClipboard();
+		if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (w.size() + 1) * sizeof(wchar_t))) {
+			memcpy(GlobalLock(h), w.c_str(), (w.size() + 1) * sizeof(wchar_t));
+			GlobalUnlock(h);
+			if (!SetClipboardData(CF_UNICODETEXT, h)) GlobalFree(h);
+		}
+		CloseClipboard();
+	}
+	notice_ = what + " copied: " + text;
+	noticeUntil_ = ImGui::GetTime() + 6;
+}
+
+void DLeveryMaps::PlayMap(const dlm::LocalMap& m)
+{
+	std::string path = m.mapFile, title = m.title;
+	auto cm = cvarManager;
+	gameWrapper->Execute([cm, path, title](GameWrapper* gw) {
+		if (gw->IsInOnlineGame()) {
+			gw->Toast("DLeveryMaps", "Leave your online match first, then double-click the map again.", "default", 5.0f);
+			return;
+		}
+		cm->executeCommand("closemenu settings");
+		cm->executeCommand("load_workshop \"" + path + "\"");
+	});
+	notice_ = "Starting " + title + " in freeplay...";
+	noticeUntil_ = ImGui::GetTime() + 6;
+}
+
+// A picture cell: the texture, a grey box while it loads, or the hover zoom.
+static void Picture(void* tex, float w, float h)
+{
+	if (tex) {
+		ImGui::Image(tex, ImVec2(w, h));
+		if (ImGui::IsItemHovered()) {
+			ImGui::BeginTooltip();
+			ImGui::Image(tex, ImVec2(384, 216));
+			ImGui::EndTooltip();
+		}
+	} else {
+		ImVec2 p = ImGui::GetCursorScreenPos();
+		ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + w, p.y + h), IM_COL32(60, 60, 70, 255));
+		ImGui::Dummy(ImVec2(w, h));
+	}
 }
 
 void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 {
-	const ImVec4 green(0.4f, 0.9f, 0.4f, 1), red(1, 0.45f, 0.4f, 1), yellow(1, 0.85f, 0.3f, 1), grey(0.6f, 0.6f, 0.6f, 1),
-	    purple(0.75f, 0.6f, 1, 1);
+	const ImVec4 grey(0.6f, 0.6f, 0.6f, 1), blue(0.45f, 0.7f, 1, 1);
 
 	// Pictures nobody looked at for a while give their memory back.
 	texturesLoadedThisFrame_ = 0;
@@ -410,17 +482,212 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 			it = now - it->second.lastUsed > 10 ? textures_.erase(it) : std::next(it);
 
 	ImGui::Separator();
-	ImGui::TextUnformatted("Maps");
+	uint64_t yourBytes = 0;
+	for (auto& m : s.local) yourBytes += m.bytes;
+	char yourLabel[64];
+	snprintf(yourLabel, sizeof(yourLabel), "Show your maps (%d)", (int)s.local.size());
+	auto tab = [&](const char* label, int mode) {
+		bool on = mode_ == mode;
+		if (on) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+		if (ImGui::Button(label, ImVec2(200, 26)) && !on) {
+			mode_ = mode;
+			SaveSettings();
+			if (mode == 0 && !s.busy) mgr_.StartLocalScan();
+		}
+		if (on) ImGui::PopStyleColor();
+	};
+	tab(yourLabel, 0);
+	ImGui::SameLine();
+	tab("Show all maps on the site", 1);
 	ImGui::SameLine(0, 20);
-	ImGui::PushItemWidth(220);
+	ImGui::PushItemWidth(200);
 	ImGui::InputText("Search", filterBuf_, sizeof(filterBuf_));
 	ImGui::PopItemWidth();
 	ImGui::SameLine();
+	if (ImGui::Checkbox("Pictures", &showPictures_)) SaveSettings();
+
+	if (noticeUntil_ > now) ImGui::TextColored(blue, "%s", notice_.c_str());
+
+	if (mode_ == 0) RenderLocalList(s);
+	else RenderSiteList(s);
+	RenderDeletePopup(s);
+}
+
+void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s)
+{
+	const ImVec4 grey(0.6f, 0.6f, 0.6f, 1), purple(0.75f, 0.6f, 1, 1), green(0.4f, 0.9f, 0.4f, 1);
+	std::string filter = ToLower(filterBuf_);
+	std::vector<int> rows;
+	uint64_t total = 0;
+	for (int i = 0; i < (int)s.local.size(); ++i) {
+		auto& m = s.local[i];
+		total += m.bytes;
+		if (!filter.empty() && ToLower(m.title).find(filter) == std::string::npos &&
+		    ToLower(m.author).find(filter) == std::string::npos && ToLower(m.name).find(filter) == std::string::npos)
+			continue;
+		rows.push_back(i);
+	}
+	std::map<std::string, const dlm::LocalMap*> byName;
+	for (auto& m : s.local) byName[m.name] = &m;
+	for (auto it = localSel_.begin(); it != localSel_.end();) it = byName.count(*it) ? std::next(it) : localSel_.erase(it);
+
+	ImGui::Text("%d maps, %s", (int)s.local.size(), FormatBytes(total).c_str());
+	ImGui::SameLine();
+	if (!s.busy && ImGui::SmallButton("Refresh")) mgr_.StartLocalScan();
+	ImGui::SameLine();
+	if (ImGui::SmallButton("Open mods folder")) ShellExecuteW(nullptr, L"open", dlm::U8Path(pathBuf_).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+	if (!localSel_.empty()) {
+		ImGui::SameLine(0, 20);
+		ImGui::Text("%d selected", (int)localSel_.size());
+		if (!s.busy) {
+			ImGui::SameLine();
+			if (ImGui::Button("Delete selected...")) {
+				pendingDelete_.clear();
+				for (auto& n : localSel_) {
+					auto* m = byName[n];
+					pendingDelete_.push_back({{m->id, m->name, m->title}, m->bytes});
+				}
+				openDeletePopup_ = true;
+			}
+			std::vector<int> ids;
+			bool anyBlack = false;
+			for (auto& n : localSel_)
+				if (byName[n]->id > 0) {
+					ids.push_back(byName[n]->id);
+					anyBlack |= byName[n]->blacklisted;
+				}
+			if (!ids.empty()) {
+				ImGui::SameLine();
+				if (ImGui::Button(anyBlack ? "Remove from blacklist" : "Blacklist selected")) mgr_.StartBlacklist(ids, !anyBlack);
+				if (ImGui::IsItemHovered() && !anyBlack)
+					ImGui::SetTooltip("Keeps the files, but \"Download all maps\" never updates or re-downloads them.");
+			}
+		}
+	}
+	ImGui::TextColored(grey, "Double-click a map to play it in freeplay. Right-click it to share, delete or blacklist it.");
+
+	if (!s.localScanned) {
+		ImGui::TextColored(grey, s.busy ? "Reading your mods folder..." : "Press Refresh to list the maps in your mods folder.");
+		return;
+	}
+	if (s.local.empty()) {
+		ImGui::TextColored(grey, "No maps in this mods folder yet. Click \"Download all maps\" above.");
+		return;
+	}
+
+	const float thumbW = 128, thumbH = 72;
+	const float lineH = ImGui::GetTextLineHeightWithSpacing();
+	const float rowH = showPictures_ ? thumbH : lineH * 2;
+	ImGui::BeginChild("yours", ImVec2(0, showPictures_ ? 440.f : 340.f), true);
+	ImGui::Columns(3, "yourcols");
+	static bool widthsSet = false, widthsWithPictures = false;
+	if (!widthsSet || widthsWithPictures != showPictures_) {
+		ImGui::SetColumnWidth(0, showPictures_ ? thumbW + 16 : 8);
+		ImGui::SetColumnWidth(1, 430);
+		widthsSet = true;
+		widthsWithPictures = showPictures_;
+	}
+	int clickedRow = -1, playRow = -1;
+	ImGuiListClipper clipper((int)rows.size(), rowH + ImGui::GetStyle().ItemSpacing.y);
+	while (clipper.Step()) {
+		for (int r = clipper.DisplayStart; r < clipper.DisplayEnd; ++r) {
+			auto& m = s.local[rows[r]];
+			ImGui::PushID(m.name.c_str());
+			bool sel = localSel_.count(m.name) > 0;
+
+			ImGui::Dummy(ImVec2(0, rowH));
+			if (showPictures_) {
+				ImGui::SameLine(0, 0);
+				dlm::ThumbSource src;
+				std::string key = LocalKey(m, src);
+				Picture(ThumbTexture(key, src), thumbW, thumbH);
+				if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0)) playRow = r;
+			}
+			ImGui::NextColumn();
+
+			if (ImGui::Selectable(m.title.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick)) {
+				clickedRow = r;
+				if (ImGui::IsMouseDoubleClicked(0)) playRow = r;
+			}
+			if (ImGui::BeginPopupContextItem("ctx")) {
+				if (ImGui::MenuItem("Play in freeplay")) playRow = r;
+				ImGui::Separator();
+				if (m.id > 0) {
+					if (ImGui::MenuItem("Share: copy the map's link")) CopyText(MapPage(m.id), "Link");
+					if (!m.zipUrl.empty() && ImGui::MenuItem("Copy the direct download link")) CopyText(m.zipUrl, "Download link");
+					if (ImGui::MenuItem("Open on bakkesplugins.com")) OpenUrl(MapPage(m.id));
+				} else {
+					ImGui::TextColored(grey, "Not from bakkesplugins.com: no link to share");
+				}
+				if (ImGui::MenuItem("Open its folder")) {
+					fs::path p = dlm::U8Path(pathBuf_) / dlm::U8Path(m.name);
+					if (fs::is_directory(p)) ShellExecuteW(nullptr, L"open", p.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+					else ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + p.wstring() + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+				}
+				if (!s.busy) {
+					ImGui::Separator();
+					if (ImGui::MenuItem("Delete...")) {
+						pendingDelete_ = {{{m.id, m.name, m.title}, m.bytes}};
+						openDeletePopup_ = true;
+					}
+					if (m.id > 0) {
+						if (m.blacklisted) {
+							if (ImGui::MenuItem("Remove from blacklist")) mgr_.StartBlacklist({m.id}, false);
+						} else if (ImGui::MenuItem("Blacklist (keep it, never re-download)")) {
+							mgr_.StartBlacklist({m.id}, true);
+						}
+					}
+				}
+				ImGui::EndPopup();
+			}
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Double-click to play\n%s", m.mapFile.c_str());
+			std::string sub = m.author.empty() ? "" : "by " + m.author + "  -  ";
+			sub += FormatBytes(m.bytes);
+			if (m.title != m.name) sub += "  -  " + m.name;
+			ImGui::TextColored(grey, "%s", sub.c_str());
+			ImGui::NextColumn();
+
+			if (m.blacklisted) ImGui::TextColored(purple, "Blacklisted");
+			else if (m.id > 0) ImGui::TextColored(green, "bakkesplugins.com/maps/%d", m.id);
+			else ImGui::TextColored(grey, "Added by you");
+			ImGui::NextColumn();
+			ImGui::PopID();
+		}
+	}
+	ImGui::Columns(1);
+	ImGui::EndChild();
+
+	// Click selects one map, Ctrl-click adds or removes one, Shift-click selects a range.
+	if (clickedRow >= 0) {
+		const std::string& name = s.local[rows[clickedRow]].name;
+		auto& io = ImGui::GetIO();
+		if (io.KeyShift && lastClicked_ >= 0 && lastClicked_ < (int)rows.size()) {
+			int a = std::min(lastClicked_, clickedRow), b = std::max(lastClicked_, clickedRow);
+			if (!io.KeyCtrl) localSel_.clear();
+			for (int r = a; r <= b; ++r) localSel_.insert(s.local[rows[r]].name);
+		} else if (io.KeyCtrl) {
+			if (!localSel_.erase(name)) localSel_.insert(name);
+			lastClicked_ = clickedRow;
+		} else {
+			localSel_ = {name};
+			lastClicked_ = clickedRow;
+		}
+	}
+	if (playRow >= 0) PlayMap(s.local[rows[playRow]]);
+}
+
+void DLeveryMaps::RenderSiteList(const dlm::Snapshot& s)
+{
+	const ImVec4 green(0.4f, 0.9f, 0.4f, 1), red(1, 0.45f, 0.4f, 1), yellow(1, 0.85f, 0.3f, 1), grey(0.6f, 0.6f, 0.6f, 1),
+	    purple(0.75f, 0.6f, 1, 1);
+
+	if (!s.scanned) {
+		ImGui::TextColored(grey, "Press \"Scan site\" above to list every map on bakkesplugins.com.");
+		return;
+	}
 	ImGui::PushItemWidth(130);
 	if (ImGui::Combo("Show", &view_, kViews, IM_ARRAYSIZE(kViews))) SaveSettings();
 	ImGui::PopItemWidth();
-	ImGui::SameLine();
-	if (ImGui::Checkbox("Pictures", &showPictures_)) SaveSettings();
 
 	std::string filter = ToLower(filterBuf_);
 	std::vector<int> rows;
@@ -441,6 +708,7 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 	for (int id : selected_)
 		if (byId[id]->state == dlm::MapState::Blacklisted) ++selBlack;
 
+	ImGui::SameLine(0, 20);
 	ImGui::Text("%d selected", (int)selected_.size());
 	ImGui::SameLine();
 	if (ImGui::SmallButton("Select shown")) {
@@ -450,7 +718,11 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 	if (ImGui::SmallButton("Select none")) selected_.clear();
 	if (!s.busy && !selected_.empty()) {
 		ImGui::SameLine(0, 20);
-		if (ImGui::Button("Delete selected...")) openDeletePopup_ = true;
+		if (ImGui::Button("Delete selected...")) {
+			pendingDelete_.clear();
+			for (int id : selected_) pendingDelete_.push_back({{id, byId[id]->folder, byId[id]->title}, byId[id]->diskBytes});
+			openDeletePopup_ = true;
+		}
 		if ((int)selected_.size() > selBlack) {
 			ImGui::SameLine();
 			if (ImGui::Button("Blacklist selected")) mgr_.StartBlacklist(std::vector<int>(selected_.begin(), selected_.end()), true);
@@ -484,7 +756,7 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 		widthsSet = true;
 		widthsWithPictures = showPictures_;
 	}
-	int clickedRow = -1, contextId = 0;
+	int clickedRow = -1;
 	ImGuiListClipper clipper((int)rows.size(), rowH + ImGui::GetStyle().ItemSpacing.y);
 	while (clipper.Step()) {
 		for (int r = clipper.DisplayStart; r < clipper.DisplayEnd; ++r) {
@@ -498,33 +770,25 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 			if (ImGui::Checkbox("##sel", &sel)) clickedRow = r;
 			if (showPictures_) {
 				ImGui::SameLine();
-				void* tex = ThumbTexture(m);
-				if (tex) {
-					ImGui::Image(tex, ImVec2(thumbW, thumbH));
-					if (ImGui::IsItemHovered()) {
-						ImGui::BeginTooltip();
-						ImGui::Image(tex, ImVec2(384, 216));
-						ImGui::EndTooltip();
-					}
-				} else {
-					ImVec2 p = ImGui::GetCursorScreenPos();
-					ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + thumbW, p.y + thumbH), IM_COL32(60, 60, 70, 255));
-					ImGui::Dummy(ImVec2(thumbW, thumbH));
-				}
+				dlm::ThumbSource src;
+				src.imageUrl = m.image;
+				src.pageId = m.id;
+				Picture(ThumbTexture(std::to_string(m.id), src), thumbW, thumbH);
 			}
 			ImGui::NextColumn();
 
 			// title, author, size
 			if (ImGui::Selectable(m.title.c_str(), sel)) clickedRow = r;
 			if (ImGui::BeginPopupContextItem("ctx")) {
-				contextId = m.id;
-				if (ImGui::MenuItem("Open on bakkesplugins.com")) OpenUrl("https://bakkesplugins.com/maps/" + std::to_string(m.id));
+				if (ImGui::MenuItem("Share: copy the map's link")) CopyText(MapPage(m.id), "Link");
+				if (!m.url.empty() && ImGui::MenuItem("Copy the direct download link")) CopyText(m.url, "Download link");
+				if (ImGui::MenuItem("Open on bakkesplugins.com")) OpenUrl(MapPage(m.id));
 				if (m.diskBytes > 0 && ImGui::MenuItem("Open its folder"))
 					ShellExecuteW(nullptr, L"open", (dlm::U8Path(pathBuf_) / dlm::U8Path(m.folder)).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 				if (!s.busy) {
 					ImGui::Separator();
-					if (ImGui::MenuItem("Delete...")) {
-						selected_ = {m.id};
+					if (m.diskBytes > 0 && ImGui::MenuItem("Delete...")) {
+						pendingDelete_ = {{{m.id, m.folder, m.title}, m.diskBytes}};
 						openDeletePopup_ = true;
 					}
 					if (m.state == dlm::MapState::Blacklisted) {
@@ -535,8 +799,7 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 				}
 				ImGui::EndPopup();
 			}
-			if (ImGui::IsItemHovered() && contextId == 0)
-				ImGui::SetTooltip("bakkesplugins.com/maps/%d\nFolder: %s", m.id, m.folder.c_str());
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("bakkesplugins.com/maps/%d\nFolder: %s", m.id, m.folder.c_str());
 			std::string sub = m.author.empty() ? "" : "by " + m.author;
 			if (m.diskBytes) sub += (sub.empty() ? "" : "  -  ") + FormatBytes(m.diskBytes);
 			ImGui::TextColored(grey, "%s", sub.c_str());
@@ -589,8 +852,6 @@ void DLeveryMaps::RenderMapList(const dlm::Snapshot& s)
 		}
 		lastClicked_ = clickedRow;
 	}
-
-	RenderDeletePopup(s);
 }
 
 void DLeveryMaps::RenderDeletePopup(const dlm::Snapshot& s)
@@ -602,36 +863,43 @@ void DLeveryMaps::RenderDeletePopup(const dlm::Snapshot& s)
 	}
 	if (!ImGui::BeginPopupModal("Delete maps?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
 
-	std::vector<const dlm::MapEntry*> picked;
 	uint64_t bytes = 0;
-	int onDisk = 0;
-	for (auto& m : s.maps)
-		if (selected_.count(m.id)) {
-			picked.push_back(&m);
-			bytes += m.diskBytes;
-			if (m.diskBytes) ++onDisk;
-		}
-	ImGui::Text("Delete %d of the %d selected maps from the mods folder (%s)?", onDisk, (int)picked.size(),
-	            FormatBytes(bytes).c_str());
-	ImGui::BeginChild("which", ImVec2(520, std::min(200.f, 20.f + 18.f * picked.size())), true);
-	for (auto* m : picked) {
-		if (m->diskBytes) ImGui::Text("%s  (%s)", m->title.c_str(), FormatBytes(m->diskBytes).c_str());
-		else ImGui::TextColored(grey, "%s  (not on disk)", m->title.c_str());
+	int onDisk = 0, withId = 0;
+	for (auto& [item, size] : pendingDelete_) {
+		bytes += size;
+		if (size) ++onDisk;
+		if (item.id > 0) ++withId;
+	}
+	ImGui::Text("Delete %d maps from the mods folder (%s)?", onDisk, FormatBytes(bytes).c_str());
+	ImGui::BeginChild("which", ImVec2(520, std::min(200.f, 20.f + 18.f * pendingDelete_.size())), true);
+	for (auto& [item, size] : pendingDelete_) {
+		if (size) ImGui::Text("%s  (%s)", item.title.c_str(), FormatBytes(size).c_str());
+		else ImGui::TextColored(grey, "%s  (not on disk)", item.title.c_str());
 	}
 	ImGui::EndChild();
-	if (ImGui::Checkbox("Blacklist them: never download these maps again", &blacklistOnDelete_)) SaveSettings();
-	if (!blacklistOnDelete_)
-		ImGui::TextColored(yellow, "Without the blacklist, \"Download all maps\" puts them back.");
+	if (withId > 0) {
+		if (ImGui::Checkbox("Blacklist them: never download these maps again", &blacklistOnDelete_)) SaveSettings();
+		if (!blacklistOnDelete_) ImGui::TextColored(yellow, "Without the blacklist, \"Download all maps\" puts them back.");
+	}
+	if (withId < (int)pendingDelete_.size())
+		ImGui::TextColored(grey, "Maps you added yourself are not on bakkesplugins.com: they are just deleted.");
 	ImGui::TextColored(grey, "A map you are playing on right now cannot be deleted until you leave it.");
 	ImGui::Spacing();
 	if (s.busy) {
 		ImGui::TextColored(yellow, "Wait for the current job to finish (or Stop it).");
 	} else if (ImGui::Button("Delete", ImVec2(120, 0))) {
-		mgr_.StartDeleteMaps(std::vector<int>(selected_.begin(), selected_.end()), blacklistOnDelete_);
+		std::vector<dlm::DeleteItem> items;
+		for (auto& p : pendingDelete_) items.push_back(p.first);
+		mgr_.StartDelete(items, blacklistOnDelete_);
 		selected_.clear();
+		localSel_.clear();
+		pendingDelete_.clear();
 		ImGui::CloseCurrentPopup();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("Cancel", ImVec2(120, 0))) ImGui::CloseCurrentPopup();
+	if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+		pendingDelete_.clear();
+		ImGui::CloseCurrentPopup();
+	}
 	ImGui::EndPopup();
 }

@@ -10,15 +10,22 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 ## Features
 
-- One button, **Download all maps**: reads the whole map list, then downloads and extracts every map, 3 at a time by default.
+- One button, **Download all maps**: reads the whole map list, then downloads and extracts every map, 3 at a time by default (up to 10).
 - Run it again later: maps you already have are skipped, and maps changed on the site are updated.
 - Finds the `mods` folder on its own (Workshop Map Loader setting, Steam or Epic install), or you choose it with **Browse...**.
 - Avoids the "Ambiguous package name" popup: a map whose package name is already used is not installed, and extra copies are moved out of the game.
-- A list of every map with its preview picture, author, size on disk and status. Search it, or show only installed, missing, blacklisted or problem maps.
+- **Show your maps**: every map in your mods folder with its preview picture. **Double-click a map to play it in freeplay.**
+- Right-click a map to **share** its link with a friend, delete it, or blacklist it.
+- **Show all maps on the site**: every map on bakkesplugins.com with its picture, author, size on disk and status.
 - **Delete selected** removes the maps you don't want and blacklists them, so they are never downloaded again.
 - You can keep playing while it downloads. **Stop** cancels cleanly.
 
 ## Install
+
+The easiest way is `DLeveryMaps_Setup.exe` from the [releases](../../releases) or the website. It also removes the old
+BakkesAllMaps plugin, and lists DLeveryMaps in Windows' **Installed apps**, from where you can uninstall it.
+
+By hand:
 
 1. Close Rocket League.
 2. Copy `DLeveryMaps.dll` into `%APPDATA%\bakkesmod\bakkesmod\plugins`.
@@ -40,7 +47,19 @@ Console commands: `dlm_scan`, `dlm_download_all`, `dlm_fix_duplicates`, `dlm_del
 `dlm_delete <id> ...` (delete and blacklist), `dlm_blacklist <id> ...`, `dlm_unblacklist <id> ...`. The id is the number in
 the map's address, `bakkesplugins.com/maps/<id>`.
 
-### The map list
+### Your maps
+
+**Show your maps** lists every map in your mods folder, even ones you added yourself, with its preview picture
+(from bakkesplugins.com, or a picture inside the map's folder). It works without scanning the site.
+
+- **Double-click** a map to play it in freeplay (BakkesMod's `load_workshop`). Leave online matches first.
+- Click to select, Ctrl-click to add one, Shift-click for a range.
+- Right-click: **Play in freeplay**, **Share: copy the map's link** (its bakkesplugins.com page, to send to a friend),
+  **Copy the direct download link**, **Open on bakkesplugins.com**, **Open its folder**, **Delete...**, **Blacklist**.
+
+Use it when a map crashes or you don't like it: **Delete...** with **Blacklist them** ticked removes it for good.
+
+### All maps on the site
 
 Every map on the site is listed with its preview picture (turn **Pictures** off for a compact list).
 Hover a picture to see it bigger. **Search** finds maps by name or author, and **Show** filters the list:
@@ -89,6 +108,14 @@ puts the SDK in `%APPDATA%\bakkesmod\bakkesmod\bakkesmodsdk`; you can also use a
 
 To use another SDK folder, add `-DBAKKESMOD_SDK=<path>`. The output is `build\DLeveryMaps.dll`.
 `external/imgui` is the BakkesMod SDK's `imgui_bm.zip`.
+
+## Uninstall
+
+- **Settings > Apps > Installed apps > DLeveryMaps > Uninstall**, or run `DLeveryMaps_Setup.exe` and click **Uninstall...**
+  (or `DLeveryMaps_Setup.exe /uninstall`). It removes the plugin, its `plugins.cfg` line and its settings, and can
+  also delete the maps it downloaded.
+- By hand: close Rocket League, delete `plugins\DLeveryMaps.dll`, remove `plugin load dleverymaps` from
+  `cfg\plugins.cfg`, and delete `data\DLeveryMaps`. Your maps stay in the mods folder.
 
 ## Repository layout
 

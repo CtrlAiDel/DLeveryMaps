@@ -110,7 +110,7 @@
         <a class="btn primary" href="downloads/DLeveryMaps_Setup.exe" download>Download for Windows</a>
         <a class="btn bkp-link" href="https://bakkesplugins.com/">Get it on bakkesplugins.com</a>
       </div>
-      <p class="small">Version 1.1.0 · Free and open source · Windows, BakkesMod required</p>
+      <p class="small">Version 1.2.0 · Free and open source · Windows, BakkesMod required</p>
       <p class="badge">A <b>bakkesplugins.com</b> plugin. Install it in one click from its plugin page, or with the installer below.</p>
     </div>
     <div class="shot"><img src="assets/setup.png" alt="DLeveryMaps Setup window"></div>
@@ -126,8 +126,8 @@
       <div class="card"><h3>Stays up to date</h3><p>Run it again later: maps you have are skipped, and maps changed on the site are updated.</p></div>
       <div class="card"><h3>Finds your game</h3><p>Finds the mods folder from the Workshop Map Loader setting or your Steam or Epic install. You can also choose it yourself.</p></div>
       <div class="card"><h3>No startup popups</h3><p>Keeps duplicate packages out of the game, so Rocket League never shows “Ambiguous package name”.</p></div>
-      <div class="card"><h3>Runs in the background</h3><p>Downloads 3 maps at a time by default, shows progress for each map, and <b>Stop</b> cancels cleanly.</p></div>
-      <div class="card"><h3>Every map, with its picture</h3><p>Browse the whole list in game: preview picture, author, size on disk and status of each map. Search by name or author, or show only installed, missing or blacklisted maps.</p></div>
+      <div class="card"><h3>Runs in the background</h3><p>Downloads 3 maps at a time by default (up to 10), shows progress for each map, and <b>Stop</b> cancels cleanly.</p></div>
+      <div class="card"><h3>Your maps, ready to play</h3><p><b>Show your maps</b> lists every map in your mods folder with its preview picture. <b>Double-click a map to play it in freeplay.</b> Right-click it to <b>share</b> its link with a friend.</p></div>
       <div class="card"><h3>Delete and blacklist</h3><p>Select the maps you don't want (Shift-click for a range) and click <b>Delete selected</b>. They are blacklisted, so <b>Download all maps</b> never brings them back. Changed your mind? <b>Remove from blacklist</b>.</p></div>
       <div class="card"><h3>Console commands</h3><p><code>dlm_download_all</code>, <code>dlm_scan</code>, <code>dlm_delete &lt;id&gt;</code>, <code>dlm_blacklist &lt;id&gt;</code>, <code>dlm_unblacklist &lt;id&gt;</code>, <code>dlm_fix_duplicates</code>, <code>dlm_stop</code>…</p></div>
     </div>
@@ -251,6 +251,7 @@
         <ul>
           <li>F2 › Plugins › Plugin Manager › untick DLeveryMaps, or remove <code>plugin load dleverymaps</code> from <code>plugins.cfg</code>.</li>
           <li>Delete <code>plugins\DLeveryMaps.dll</code>. Maps you downloaded stay in your <code>mods</code> folder until you delete them.</li>
+          <li>Installed with the setup? Use <b>Settings › Apps › Installed apps › DLeveryMaps › Uninstall</b>, or run <b>DLeveryMaps_Setup.exe</b> and click <b>Uninstall...</b>. It can also delete the downloaded maps.</li>
         </ul>
       </div>
     </div>
@@ -266,6 +267,8 @@
     <details><summary>Some maps say “No download” or “Failed”.</summary><p>A few maps on the site have no download file, and a few links are dead. DLeveryMaps lists them and downloads all the others.</p></details>
     <details><summary>I used BakkesAllMaps before. Will it download everything again?</summary><p>No. DLeveryMaps reads the old BakkesAllMaps record, so maps you already have are skipped. Remove the old plugin from <code>plugins.cfg</code> so the two don't both run.</p></details>
     <details><summary>How do I get rid of maps I don't want?</summary><p>In <b>F2 › Plugins › DLeveryMaps</b>, click the maps in the list to select them, then <b>Delete selected...</b>. Keep “Blacklist them” ticked and they are never downloaded again. To keep a map's files but stop updates, use <b>Blacklist selected</b>. The list is saved in <code>%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\blacklist.txt</code>.</p></details>
+    <details><summary>How do I play a map or share it with a friend?</summary><p>In <b>F2 › Plugins › DLeveryMaps</b>, click <b>Show your maps</b> and double-click a map: it starts in freeplay. Right-click it and choose <b>Share: copy the map's link</b> to paste its bakkesplugins.com page to a friend.</p></details>
+    <details><summary>I had BakkesAllMaps before. How do I remove it?</summary><p>The DLeveryMaps setup removes it for you. By hand: close Rocket League, delete <code>plugins\BakkesAllMaps.dll</code> and <code>data\BakkesAllMaps</code> in <code>%APPDATA%\bakkesmod\bakkesmod</code>, and remove <code>plugin load bakkesallmaps</code> from <code>cfg\plugins.cfg</code>. Keep your maps and the <code>.bakkesallmaps.tsv</code> file: DLeveryMaps uses them.</p></details>
     <details><summary>Who made the maps?</summary><p>Their authors did. The maps are hosted on bakkesplugins.com, and DLeveryMaps only downloads them for you.</p></details>
   </div>
 </section>

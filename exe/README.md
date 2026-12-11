@@ -7,7 +7,19 @@
 - adds `plugin load dleverymaps` to `cfg\plugins.cfg`,
 - saves the chosen mods folder in `bakkesmod\data\DLeveryMaps\settings.txt` (`install_path=`).
 
+- removes the old BakkesAllMaps plugin (DLeveryMaps replaces it),
+- keeps a copy of itself in `%LOCALAPPDATA%\Programs\DLeveryMaps` and lists DLeveryMaps in Windows'
+  **Installed apps** (per user, `HKCU\...\Uninstall\DLeveryMaps`, no admin needed).
+
 Run it again to update in place.
+
+## Uninstall
+
+**Uninstall...** in the setup window, `DLeveryMaps_Setup.exe /uninstall`, or **Settings > Apps > Installed apps >
+DLeveryMaps > Uninstall**. It asks first, then removes the DLL, the `plugin load dleverymaps` line, the
+`data\DLeveryMaps` folder (settings, blacklist, pictures), the Installed apps entry and the kept copy of the setup.
+A checkbox also deletes the maps the plugin downloaded: only the folders its install record (`.dleverymaps.tsv`)
+lists, plus `<rocketleague>\DLeveryMaps_duplicates`. Maps you added yourself are never touched.
 
 ## Files
 
@@ -40,6 +52,6 @@ To redraw the icon: `python make_icon.py app.ico` (writes `app.ico` and `app_pre
 ## Version
 
 Bump it in `Setup.rc` (`FILEVERSION`, `PRODUCTVERSION`, `FileVersion`, `ProductVersion`), in the footer text
-of `Setup.cpp` ("Version 1.1"), and `plugin_version` in `src\DLeveryMaps.h`.
+of `Setup.cpp` ("Version 1.2"), `kVersion` in `Setup.cpp`, and `plugin_version` in `src\DLeveryMaps.h`.
 
 The installer is unsigned, so Windows SmartScreen may warn about it ("More info > Run anyway").

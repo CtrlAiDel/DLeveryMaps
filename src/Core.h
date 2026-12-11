@@ -49,6 +49,27 @@ struct MapEntry {
 	uint64_t bytesTotal = 0;
 };
 
+// A map in the mods folder (what the player has), matched to the site when possible.
+struct LocalMap {
+	std::string name;     // folder (or loose map file) under mods, UTF-8
+	std::string title;    // site title, else the folder name
+	std::string author;
+	std::string image;    // site picture url, if known
+	std::string zipUrl;   // site download link, if known
+	std::string mapFile;  // full path (UTF-8) of the .udk/.upk to load
+	std::string preview;  // full path (UTF-8) of a picture inside the folder, if any
+	int id = 0;           // bakkesplugins.com map id, 0 when unknown
+	uint64_t bytes = 0;
+	bool blacklisted = false;
+};
+
+// Something to delete: a map id, a name under mods, or both.
+struct DeleteItem {
+	int id = 0;
+	std::string name;
+	std::string title;
+};
+
 // ---- HTTP (WinHTTP) ----
 struct HttpResult {
 	int status = 0;
@@ -79,13 +100,21 @@ bool ExtractZip(const fs::path& zip, const fs::path& destDir, std::string& err);
 bool ConvertToPng(const fs::path& in, const fs::path& out, unsigned maxWidth, std::string& err);
 
 // ---- Preview pictures ----
-// Downloads small previews of the maps in the background, into <folder>\<id>.png.
+// Where a preview comes from: a picture url, a map page to read it from, or a file on disk.
+struct ThumbSource {
+	std::string imageUrl;
+	int pageId = 0;
+	std::string localFile; // UTF-8
+};
+
+// Makes small previews of the maps in the background, into <folder>\<key>.png.
 class ThumbCache {
 public:
 	~ThumbCache();
 	void SetFolder(const fs::path& p);
-	// The PNG when it is on disk; otherwise queues a download (newest request first) and returns empty.
-	fs::path Get(int id, const std::string& imageUrl);
+	// The PNG when it is on disk; otherwise queues it (newest request first) and returns empty.
+	// key: letters, digits, '_' and '-' only.
+	fs::path Get(const std::string& key, const ThumbSource& src);
 
 private:
 	void Worker();
@@ -93,8 +122,8 @@ private:
 	std::mutex mtx_;
 	std::condition_variable cv_;
 	fs::path folder_;
-	std::map<int, St> state_;
-	std::vector<std::pair<int, std::string>> queue_; // back = next
+	std::map<std::string, St> state_;
+	std::vector<std::pair<std::string, ThumbSource>> queue_; // back = next
 	std::vector<std::thread> threads_;
 	bool stop_ = false;
 	std::atomic<bool> cancel_{false};
@@ -109,6 +138,8 @@ struct LogLine {
 struct Snapshot {
 	std::vector<MapEntry> maps;
 	std::vector<LogLine> log;
+	std::vector<LocalMap> local; // the player's maps
+	bool localScanned = false;
 	std::string status;
 	bool busy = false;
 	bool scanned = false;
@@ -123,7 +154,8 @@ public:
 
 	void SetModsFolder(const fs::path& p);
 	fs::path GetModsFolder();
-	void SetWorkers(int n) { workers_ = n < 1 ? 1 : (n > 6 ? 6 : n); }
+	static constexpr int kMaxWorkers = 10;
+	void SetWorkers(int n) { workers_ = n < 1 ? 1 : (n > kMaxWorkers ? kMaxWorkers : n); }
 	void SetUpdateInstalled(bool b) { updateInstalled_ = b; }
 	// Where the blacklist and the saved map list live (bakkesmod\data\DLeveryMaps). Reads the blacklist.
 	void SetDataFolder(const fs::path& p);
@@ -140,6 +172,9 @@ public:
 	void StartDeleteDuplicates();
 	// Deletes the folders of these maps from the mods folder; with blacklist, they are never downloaded again.
 	void StartDeleteMaps(const std::vector<int>& ids, bool blacklist);
+	void StartDelete(const std::vector<DeleteItem>& items, bool blacklist);
+	// Lists the maps in the mods folder (Snapshot::local).
+	void StartLocalScan();
 	// Adds to or removes from the blacklist without touching any file.
 	void StartBlacklist(const std::vector<int>& ids, bool on);
 	fs::path BlacklistFile();
@@ -156,10 +191,11 @@ public:
 	std::function<void(const std::string& summary)> onFinished;
 
 private:
-	enum class Job { Scan, Download, FixDuplicates, DeleteDuplicates, DeleteMaps, Blacklist };
+	enum class Job { Scan, Download, FixDuplicates, DeleteDuplicates, DeleteMaps, Blacklist, Local };
 	void DeleteDuplicates();
 	void DeleteMaps();
 	void ChangeBlacklist();
+	void BuildLocal();
 	void LoadBlacklist();
 	void SaveBlacklist();
 	void LoadCatalog();
@@ -203,6 +239,9 @@ private:
 	fs::path data_;
 	std::map<int, std::string> blacklist_;  // id -> title (for people reading the file)
 	std::vector<int> jobIds_;
+	std::vector<DeleteItem> jobItems_;
+	std::vector<LocalMap> local_;
+	bool localScanned_ = false;
 	bool jobFlag_ = false; // DeleteMaps: blacklist too; Blacklist: add (true) or remove
 
 	std::mutex installMtx_;                            // guards packages_ while installing
