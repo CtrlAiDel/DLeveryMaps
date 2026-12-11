@@ -41,7 +41,7 @@ It builds, into `Website\downloads\`:
 
 1. `DLeveryMaps.dll`: the plugin, from this repository (CMake + Ninja, Release).
 2. `DLeveryMaps_Setup.exe`: `Setup.rc` embeds that same DLL, so build the plugin first (the script does).
-3. `DLeveryMaps.zip`: the DLL only.
+3. `DLeveryMaps.zip`: `plugins\DLeveryMaps.dll` (the layout bakkesplugins.com expects).
 
 Intermediate files go to `exe\obj\`. The built files are not kept in git: they are attached to each
 [GitHub release](https://github.com/CtrlAiDel/DLeveryMaps/releases) and uploaded with the website.
