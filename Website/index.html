@@ -55,6 +55,7 @@
   .dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
   .dl .card { display: flex; flex-direction: column; gap: 10px; }
   .dl .card .btn { align-self: flex-start; margin-top: auto; }
+  .dl .card.rec { border-color: rgba(251,146,60,.7); box-shadow: 0 0 0 1px rgba(251,146,60,.35); }
   .tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--orange); text-transform: uppercase; letter-spacing: .6px; }
 
   ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
@@ -107,11 +108,11 @@
       <h1>Every Rocket League workshop map, <span>in one click.</span></h1>
       <p class="lead">DLeveryMaps is a BakkesMod plugin. It downloads every map from bakkesplugins.com and installs it where the Workshop Map Loader finds it.</p>
       <div class="btns">
-        <a class="btn primary" href="downloads/DLeveryMaps_Setup.exe" download>Download for Windows</a>
-        <a class="btn bkp-link" href="https://bakkesplugins.com/plugin/933">Get it on bakkesplugins.com</a>
+        <a class="btn primary bkp-link" href="https://bakkesplugins.com/plugin/933">Get it on bakkesplugins.com</a>
+        <a class="btn" href="#download">Other ways to install</a>
       </div>
       <p class="small">Version 1.3.0 · Free and open source · Windows, BakkesMod required</p>
-      <p class="badge">A <b>bakkesplugins.com</b> plugin. Install it in one click from its plugin page, or with the installer below.</p>
+      <p class="badge"><b>Recommended:</b> install it from its <a class="bkp-link" href="https://bakkesplugins.com/plugin/933">bakkesplugins.com page</a> (plugin ID <code>933</code>). BakkesMod installs it and keeps it up to date.</p>
     </div>
     <div class="shot"><img src="assets/setup.png" alt="DLeveryMaps Setup window"></div>
   </div>
@@ -137,19 +138,13 @@
 <section id="download">
   <div class="wrap">
     <h2>Download</h2>
-    <p class="sub">The plugin is the same everywhere. Choose how you want to install it.</p>
+    <p class="sub">We recommend installing from bakkesplugins.com. The other files are there if you need them; the plugin is the same.</p>
     <div class="dl">
-      <div class="card">
-        <span class="tag">bakkesplugins.com</span>
-        <h3>From the plugin page</h3>
-        <p class="small">DLeveryMaps is listed on bakkesplugins.com. With BakkesMod running, click <b>Install</b> on its page and BakkesMod does the rest.</p>
+      <div class="card rec">
+        <span class="tag">Recommended</span>
+        <h3>bakkesplugins.com</h3>
+        <p class="small">With BakkesMod running, click <b>Install</b> on the plugin page and BakkesMod does the rest. It also keeps the plugin up to date.</p>
         <a class="btn primary bkp-link" href="https://bakkesplugins.com/plugin/933">Open plugin page</a>
-      </div>
-      <div class="card">
-        <span class="tag">Installer</span>
-        <h3>Installer</h3>
-        <p class="small">DLeveryMaps_Setup.exe. It copies the plugin into BakkesMod, turns it on, and asks where your maps go.</p>
-        <a class="btn" href="downloads/DLeveryMaps_Setup.exe" download>Download .exe</a>
       </div>
       <div class="card">
         <span class="tag">Manual</span>
@@ -163,6 +158,12 @@
         <p class="small">DLeveryMaps.dll, for people who already know where BakkesMod plugins go.</p>
         <a class="btn" href="downloads/DLeveryMaps.dll" download>Download .dll</a>
       </div>
+      <div class="card">
+        <span class="tag">Optional</span>
+        <h3>Windows installer</h3>
+        <p class="small">DLeveryMaps_Setup.exe, if you can't use bakkesplugins.com. It copies the plugin into BakkesMod, turns it on, and asks where your maps go.</p>
+        <a class="btn" href="downloads/DLeveryMaps_Setup.exe" download>Download .exe</a>
+      </div>
     </div>
     <p class="small" style="margin-top:18px">The source code is on <a href="https://github.com/CtrlAiDel/DLeveryMaps">GitHub</a> under the MIT license.</p>
   </div>
@@ -171,10 +172,10 @@
 <section id="install">
   <div class="wrap">
     <h2>How to install</h2>
-    <p class="sub">Choose one way. You need <a href="https://bakkesmod.com">BakkesMod</a> installed and started at least once.</p>
+    <p class="sub">The bakkesplugins.com way is the easiest. You need <a href="https://bakkesmod.com">BakkesMod</a> installed and started at least once.</p>
     <div class="three">
       <div>
-        <h3 class="col">From bakkesplugins.com</h3>
+        <h3 class="col">From bakkesplugins.com (recommended)</h3>
         <ol class="steps">
           <li>Start <b>BakkesMod</b> (and Rocket League, if you like).</li>
           <li>Open the <a class="bkp-link" href="https://bakkesplugins.com/plugin/933">DLeveryMaps page on bakkesplugins.com</a> and click <b>Install</b>. If your browser asks to open BakkesMod, allow it.</li>
@@ -183,19 +184,19 @@
         </ol>
       </div>
       <div>
-        <h3 class="col">With the installer</h3>
-        <ol class="steps">
-          <li>Close Rocket League.</li>
-          <li>Run <b>DLeveryMaps_Setup.exe</b>, check the mods folder, and click <b>Install</b>.</li>
-          <li>Start Rocket League with BakkesMod and press <b>F2</b>. Open <b>Plugins › DLeveryMaps</b> and click <b>Download all maps</b>.</li>
-        </ol>
-      </div>
-      <div>
         <h3 class="col">By hand</h3>
         <ol class="steps">
           <li>Close Rocket League.</li>
           <li>Copy <code>DLeveryMaps.dll</code> into <code>%APPDATA%\bakkesmod\bakkesmod\plugins</code>.</li>
           <li>Add <code>plugin load dleverymaps</code> to <code>cfg\plugins.cfg</code>, then start the game and press <b>F2</b>.</li>
+        </ol>
+      </div>
+      <div>
+        <h3 class="col">With the installer (optional)</h3>
+        <ol class="steps">
+          <li>Close Rocket League.</li>
+          <li>Run <b>DLeveryMaps_Setup.exe</b>, check the mods folder, and click <b>Install</b>.</li>
+          <li>Start Rocket League with BakkesMod and press <b>F2</b>. Open <b>Plugins › DLeveryMaps</b> and click <b>Download all maps</b>.</li>
         </ol>
       </div>
     </div>
