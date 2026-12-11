@@ -6,6 +6,8 @@ Un plugin de BakkesMod para Rocket League que descarga todos los mapas de
 [bakkesplugins.com/maps](https://bakkesplugins.com/maps) e instala cada uno en su propia
 carpeta dentro de la carpeta `mods` del juego, donde el Workshop Map Loader los encuentra.
 
+**Instálalo desde bakkesplugins.com: [bakkesplugins.com/plugin/933](https://bakkesplugins.com/plugin/933)** (ID del plugin `933`)
+
 Sitio web: **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
 
 Por **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
@@ -28,7 +30,16 @@ Por **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 ## Instalación
 
-Lo más fácil: `DLeveryMaps_Setup.exe`, en la página de [versiones](../../releases) o en el sitio web.
+### Recomendado: desde bakkesplugins.com
+
+1. Abre **BakkesMod** (y Rocket League, si quieres).
+2. Abre la [página de DLeveryMaps en bakkesplugins.com](https://bakkesplugins.com/plugin/933) y haz clic en **Install**. Si el navegador pide abrir BakkesMod, acéptalo.
+3. O, en el juego: pulsa **F2**, ve a **Plugins > Plugin Manager**, escribe el ID del plugin `933` y haz clic en **Install**.
+4. Pulsa **F2**, abre **Plugins > DLeveryMaps** y haz clic en **Download all maps**.
+
+BakkesMod mantiene el plugin actualizado por ti.
+
+### Otras formas
 
 A mano:
 
@@ -40,8 +51,10 @@ A mano:
 
 4. Abre Rocket League con BakkesMod, pulsa **F2** y abre **Plugins > DLeveryMaps**.
 
-`DLeveryMaps.dll` va adjunto en cada [versión](../../releases). Hay un instalador disponible en
-[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com).
+`DLeveryMaps.dll` va adjunto en cada [versión](../../releases).
+
+Opcional: si no puedes usar bakkesplugins.com, `DLeveryMaps_Setup.exe` (en la página de [versiones](../../releases))
+copia el plugin en BakkesMod y lo activa por ti.
 
 ## Uso
 
@@ -121,7 +134,8 @@ Para usar otra carpeta del SDK, añade `-DBAKKESMOD_SDK=<ruta>`. El resultado es
 
 ## Desinstalar
 
-- **Configuración > Aplicaciones > Aplicaciones instaladas > DLeveryMaps > Desinstalar**, o ejecuta `DLeveryMaps_Setup.exe`
+- Desde bakkesplugins.com: pulsa **F2**, ve a **Plugins > Plugin Manager** y desinstala DLeveryMaps. Tus mapas se quedan en la carpeta mods.
+- Instalado con el setup opcional: **Configuración > Aplicaciones > Aplicaciones instaladas > DLeveryMaps > Desinstalar**, o ejecuta `DLeveryMaps_Setup.exe`
   y haz clic en **Uninstall...** (o `DLeveryMaps_Setup.exe /uninstall`). Quita el plugin, su línea en `plugins.cfg`
   y sus ajustes, y también puede borrar los mapas que descargó.
 - A mano: cierra Rocket League, borra `plugins\DLeveryMaps.dll`, quita `plugin load dleverymaps` de

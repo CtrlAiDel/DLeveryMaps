@@ -6,6 +6,8 @@ A BakkesMod plugin for Rocket League that downloads every map on
 [bakkesplugins.com/maps](https://bakkesplugins.com/maps) and installs each one in its own
 folder of the game's `mods` folder, where the Workshop Map Loader finds it.
 
+**Install it from bakkesplugins.com: [bakkesplugins.com/plugin/933](https://bakkesplugins.com/plugin/933)** (plugin ID `933`)
+
 Website: **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
 
 By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
@@ -26,7 +28,16 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 ## Install
 
-The easiest way is `DLeveryMaps_Setup.exe` from the [releases](../../releases) or the website.
+### Recommended: from bakkesplugins.com
+
+1. Start **BakkesMod** (and Rocket League, if you like).
+2. Open the [DLeveryMaps page on bakkesplugins.com](https://bakkesplugins.com/plugin/933) and click **Install**. If your browser asks to open BakkesMod, allow it.
+3. Or, in game: press **F2**, go to **Plugins > Plugin Manager**, enter the plugin ID `933` and click **Install**.
+4. Press **F2**, open **Plugins > DLeveryMaps** and click **Download all maps**.
+
+BakkesMod keeps the plugin up to date for you.
+
+### Other ways
 
 By hand:
 
@@ -38,8 +49,10 @@ By hand:
 
 4. Start Rocket League with BakkesMod, press **F2** and open **Plugins > DLeveryMaps**.
 
-`DLeveryMaps.dll` is attached to each [release](../../releases). An installer is available at
-[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com).
+`DLeveryMaps.dll` is attached to each [release](../../releases).
+
+Optional: if you can't use bakkesplugins.com, `DLeveryMaps_Setup.exe` (on the [releases](../../releases) page)
+copies the plugin into BakkesMod and turns it on for you.
 
 ## Use
 
@@ -118,7 +131,8 @@ To use another SDK folder, add `-DBAKKESMOD_SDK=<path>`. The output is `build\DL
 
 ## Uninstall
 
-- **Settings > Apps > Installed apps > DLeveryMaps > Uninstall**, or run `DLeveryMaps_Setup.exe` and click **Uninstall...**
+- From bakkesplugins.com: press **F2**, go to **Plugins > Plugin Manager** and uninstall DLeveryMaps. Your maps stay in the mods folder.
+- Installed with the optional setup: **Settings > Apps > Installed apps > DLeveryMaps > Uninstall**, or run `DLeveryMaps_Setup.exe` and click **Uninstall...**
   (or `DLeveryMaps_Setup.exe /uninstall`). It removes the plugin, its `plugins.cfg` line and its settings, and can
   also delete the maps it downloaded.
 - By hand: close Rocket League, delete `plugins\DLeveryMaps.dll`, remove `plugin load dleverymaps` from
