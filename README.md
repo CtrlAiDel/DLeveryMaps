@@ -4,6 +4,8 @@ A BakkesMod plugin for Rocket League that downloads every map on
 [bakkesplugins.com/maps](https://bakkesplugins.com/maps) and installs each one in its own
 folder of the game's `mods` folder, where the Workshop Map Loader finds it.
 
+Website: **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
+
 By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 ## Features
@@ -25,7 +27,7 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 4. Start Rocket League with BakkesMod, press **F2** and open **Plugins > DLeveryMaps**.
 
 `DLeveryMaps.dll` is attached to each [release](../../releases). An installer is available at
-[www.aidellm.com](https://www.aidellm.com).
+[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com).
 
 ## Use
 

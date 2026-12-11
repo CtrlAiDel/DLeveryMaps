@@ -1,5 +1,6 @@
 DLeveryMaps - every Rocket League workshop map, in one click
 By WeConnected - www.aidellm.com
+Website: DLeveryMaps.aidellm.com
 
 DLeveryMaps is a BakkesMod plugin that downloads every map listed on bakkesplugins.com/maps and installs each one in its own folder of Rocket League's mods folder (TAGame\CookedPCConsole\mods). The Workshop Map Loader then shows them all, ready to play.
 
@@ -18,7 +19,7 @@ Good to know
 - Console commands: dlm_scan, dlm_download_all, dlm_fix_duplicates, dlm_delete_duplicates, dlm_stop.
 
 Install
-Copy DLeveryMaps.dll into %APPDATA%\bakkesmod\bakkesmod\plugins and add "plugin load dleverymaps" to cfg\plugins.cfg, or run DLeveryMaps_Setup.exe from www.aidellm.com.
+Copy DLeveryMaps.dll into %APPDATA%\bakkesmod\bakkesmod\plugins and add "plugin load dleverymaps" to cfg\plugins.cfg, or run DLeveryMaps_Setup.exe from DLeveryMaps.aidellm.com.
 
 Maps are made by their authors and hosted on bakkesplugins.com. DLeveryMaps only downloads them for you.
 Open source (MIT).

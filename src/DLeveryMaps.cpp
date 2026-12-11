@@ -178,7 +178,7 @@ void DLeveryMaps::RenderSettings()
 	const ImVec4 green(0.4f, 0.9f, 0.4f, 1), red(1, 0.45f, 0.4f, 1), yellow(1, 0.85f, 0.3f, 1), grey(0.6f, 0.6f, 0.6f, 1);
 
 	ImGui::TextUnformatted("Downloads every map from bakkesplugins.com/maps and installs each one in its own folder.");
-	ImGui::TextColored(grey, "DLeveryMaps %s  -  By WeConnected  -  www.aidellm.com", plugin_version);
+	ImGui::TextColored(grey, "DLeveryMaps %s  -  DLeveryMaps.aidellm.com  -  By WeConnected from www.aidellm.com", plugin_version);
 	ImGui::Separator();
 
 	// ---- where to install
