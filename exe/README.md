@@ -7,7 +7,6 @@
 - adds `plugin load dleverymaps` to `cfg\plugins.cfg`,
 - saves the chosen mods folder in `bakkesmod\data\DLeveryMaps\settings.txt` (`install_path=`).
 
-- removes the old BakkesAllMaps plugin (DLeveryMaps replaces it),
 - keeps a copy of itself in `%LOCALAPPDATA%\Programs\DLeveryMaps` and lists DLeveryMaps in Windows'
   **Installed apps** (per user, `HKCU\...\Uninstall\DLeveryMaps`, no admin needed).
 

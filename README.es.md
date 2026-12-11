@@ -121,7 +121,7 @@ después de cada descarga, o al pulsar **Fix duplicates**, mueve las copias sobr
 
 - La colección completa ocupa unos 18,6 GB en zips (diciembre de 2026), más una vez extraída.
 - Algunos mapas del sitio no tienen archivo de descarga, y algunos enlaces están rotos (HTTP 404). El plugin muestra ambos casos.
-- Los mapas instalados se anotan en `<mods>\.dleverymaps.tsv`. Si falta ese archivo, DLeveryMaps lee `.bakkesallmaps.tsv` del antiguo plugin BakkesAllMaps, así que esos mapas no se vuelven a descargar.
+- Los mapas instalados se anotan en `<mods>\.dleverymaps.tsv`.
 - Ajustes: `%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\settings.txt`. La misma carpeta contiene `blacklist.txt`,
   la lista de mapas guardada (`maps.tsv`) y las imágenes de vista previa (`pictures\`, unos pocos KB cada una).
 
