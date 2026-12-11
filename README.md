@@ -22,8 +22,7 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 ## Install
 
-The easiest way is `DLeveryMaps_Setup.exe` from the [releases](../../releases) or the website. It also removes the old
-BakkesAllMaps plugin, and lists DLeveryMaps in Windows' **Installed apps**, from where you can uninstall it.
+The easiest way is `DLeveryMaps_Setup.exe` from the [releases](../../releases) or the website.
 
 By hand:
 
