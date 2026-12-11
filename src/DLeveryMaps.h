@@ -1,6 +1,7 @@
 #pragma once
 #include "bakkesmod/plugin/bakkesmodplugin.h"
 #include "bakkesmod/plugin/PluginSettingsWindow.h"
+#include "bakkesmod/plugin/PluginWindow.h"
 #include "bakkesmod/wrappers/ImageWrapper.h"
 
 #include "Core.h"
@@ -13,9 +14,11 @@
 #include <mutex>
 #include <string>
 
-constexpr auto plugin_version = "1.5.0";
+constexpr auto plugin_version = "1.6.0";
 
-class DLeveryMaps : public BakkesMod::Plugin::BakkesModPlugin, public BakkesMod::Plugin::PluginSettingsWindow
+class DLeveryMaps : public BakkesMod::Plugin::BakkesModPlugin,
+                    public BakkesMod::Plugin::PluginSettingsWindow,
+                    public BakkesMod::Plugin::PluginWindow
 {
 public:
 	void onLoad() override;
@@ -24,6 +27,15 @@ public:
 	void RenderSettings() override;
 	std::string GetPluginName() override { return "DLeveryMaps"; }
 	void SetImGuiContext(uintptr_t ctx) override;
+
+	// Its own window too, opened with a key (F4 by default) through "togglemenu dleverymaps".
+	void Render() override;
+	std::string GetMenuName() override { return "dleverymaps"; }
+	std::string GetMenuTitle() override { return "DLeveryMaps"; }
+	bool ShouldBlockInput() override;
+	bool IsActiveOverlay() override { return true; }
+	void OnOpen() override { windowOpen_ = true; }
+	void OnClose() override { windowOpen_ = false; waitingForKey_ = false; }
 
 private:
 	void ApplyPath();
@@ -42,6 +54,8 @@ private:
 	void* ThumbTexture(const std::string& key, const dlm::ThumbSource& src);
 	void PlayMap(const dlm::LocalMap& m);
 	void CopyText(const std::string& text, const std::string& what);
+	void ApplyBind(const std::string& oldKey, bool force);
+	void RenderBindSection();
 
 	dlm::Manager mgr_;
 	std::filesystem::path settingsFile_;
@@ -58,6 +72,11 @@ private:
 	int view_ = 0;              // site list filter, see kViews in DLeveryMaps.cpp
 	bool showPictures_ = true;
 	bool blacklistOnDelete_ = true;
+	bool windowOpen_ = false;
+	std::string openKey_ = "F4";  // key bound to "togglemenu dleverymaps", empty for none
+	std::string bindConflict_;    // what openKey_ already does, when it is bound to something else
+	bool waitingForKey_ = false;  // the Bind button was clicked: the next key pressed becomes openKey_
+	std::vector<std::pair<std::string, int>> keyIndex_; // key name -> FName index, for IsKeyPressed
 	std::set<int> selected_;    // map ids (site list)
 	std::set<std::string> localSel_; // names under mods (your maps)
 	std::vector<std::pair<dlm::DeleteItem, uint64_t>> pendingDelete_; // what the delete popup shows

@@ -58,6 +58,7 @@ struct LocalMap {
 	std::string image;    // site picture url, if known
 	std::string zipUrl;   // site download link, if known
 	std::string mapFile;  // full path (UTF-8) of the .udk/.upk to load
+	std::string fileName; // just the file name of mapFile, e.g. LethMinigolf3Final.upk
 	std::string preview;  // full path (UTF-8) of a picture inside the folder, if any
 	int id = 0;           // bakkesplugins.com map id, 0 when unknown
 	uint64_t bytes = 0;
