@@ -338,6 +338,7 @@ bool ParseMapPage(const std::string& html, MapEntry& out)
 	if (out.title.empty()) out.title = "Map " + std::to_string(out.id);
 	std::string img = HtmlDecode(Between(html, 0, "property=\"og:image\" content=\"", "\""));
 	if (img.rfind("https://", 0) == 0) out.image = img;
+	out.author = Trim(HtmlDecode(Between(html, 0, "property=\"article:author\" content=\"", "\"")));
 
 	// Download button: first CDN upload link that is an archive (not a preview image).
 	out.url.clear();
@@ -540,6 +541,54 @@ void ThumbCache::SetFolder(const fs::path& p)
 {
 	std::lock_guard<std::mutex> lk(mtx_);
 	folder_ = p;
+	info_.clear();
+	std::ifstream in(p / L"info.tsv");
+	std::string line;
+	while (in && std::getline(in, line)) {
+		if (!line.empty() && line.back() == '\r') line.pop_back();
+		std::vector<std::string> f;
+		std::istringstream ls(line);
+		for (std::string x; std::getline(ls, x, '\t');) f.push_back(x);
+		if (f.size() >= 3 && std::atoi(f[0].c_str()) > 0) info_[std::atoi(f[0].c_str())] = {f[1], f[2]};
+	}
+}
+
+void ThumbCache::SaveInfo(int id, const PageInfo& pi)
+{
+	info_[id] = pi;
+	std::error_code ec;
+	fs::create_directories(folder_, ec);
+	auto clean = [](std::string s) {
+		for (auto& c : s)
+			if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+		return s;
+	};
+	std::ofstream out(folder_ / L"info.tsv", std::ios::app | std::ios::binary);
+	out << id << '\t' << clean(pi.title) << '\t' << clean(pi.author) << '\n';
+}
+
+void ThumbCache::StartThreads()
+{
+	if (threads_.empty())
+		for (int k = 0; k < 2; ++k) threads_.emplace_back([this] { Worker(); });
+	cv_.notify_one();
+}
+
+bool ThumbCache::Info(int id, PageInfo& out, bool ask)
+{
+	std::lock_guard<std::mutex> lk(mtx_);
+	auto it = info_.find(id);
+	if (it != info_.end()) {
+		out = it->second;
+		return true;
+	}
+	if (!ask || id <= 0 || folder_.empty() || stop_ || !infoAsked_.insert(id).second) return false;
+	ThumbSource src;
+	src.pageId = id;
+	src.infoOnly = true;
+	queue_.emplace_back("", src);
+	StartThreads();
+	return false;
 }
 
 fs::path ThumbCache::Get(const std::string& key, const ThumbSource& src)
@@ -554,9 +603,7 @@ fs::path ThumbCache::Get(const std::string& key, const ThumbSource& src)
 	if (src.imageUrl.empty() && src.pageId <= 0 && src.localFile.empty()) return {};
 	state_[key] = St::Queued;
 	queue_.emplace_back(key, src);
-	if (threads_.empty())
-		for (int k = 0; k < 2; ++k) threads_.emplace_back([this] { Worker(); });
-	cv_.notify_one();
+	StartThreads();
 	return {};
 }
 
@@ -581,6 +628,17 @@ void ThumbCache::Worker()
 		const ThumbSource& src = job.second;
 		bool ok = false;
 		std::string err;
+		if (src.infoOnly) {
+			HttpResult r;
+			MapEntry m;
+			m.id = src.pageId;
+			std::string html = HttpGetString(std::string(kSiteRoot) + "/maps/" + std::to_string(src.pageId), r, &cancel_);
+			if (r.error.empty() && ParseMapPage(html, m)) {
+				std::lock_guard<std::mutex> lk(mtx_);
+				SaveInfo(src.pageId, {m.title, m.author});
+			}
+			continue;
+		}
 		if (!src.localFile.empty()) {
 			ok = ConvertToPng(U8Path(src.localFile), png, 256, err);
 		} else {
@@ -593,6 +651,8 @@ void ThumbCache::Worker()
 				if (r.error.empty()) {
 					ParseMapPage(html, m);
 					image = m.image;
+					std::lock_guard<std::mutex> lk(mtx_);
+					SaveInfo(src.pageId, {m.title, m.author});
 				}
 			}
 			// The site resizes pictures for its own pages: 256 px wide is a few KB instead of a full screenshot.

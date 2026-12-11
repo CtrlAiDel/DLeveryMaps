@@ -19,7 +19,9 @@ Por **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 - Encuentra la carpeta `mods` por sí solo (ajuste del Workshop Map Loader, instalación de Steam o Epic), o la eliges con **Browse...**.
 - Evita el aviso «Ambiguous package name»: un mapa cuyo nombre de paquete ya está en uso no se instala, y las copias sobrantes se sacan del juego.
 - **Show your maps**: todos los mapas de tu carpeta mods con su imagen de vista previa. **Haz doble clic en un mapa para jugarlo en juego libre (freeplay).**
-- Clic derecho en un mapa para **compartir** su enlace con un amigo, borrarlo o ponerlo en la lista negra.
+- Haz clic en el enlace de un mapa para copiarlo y enviarlo a un amigo (una burbuja lo confirma). Una columna **Creator** muestra quién hizo cada mapa.
+- **Favoritos**: haz clic en la estrella junto a un mapa (o clic derecho) y encuéntralo en la pestaña **Favorites**.
+- Clic derecho en un mapa para compartirlo, o **Delete & blacklist** para borrarlo y ponerlo en la lista negra con un clic.
 - **Show all maps on the site**: todos los mapas de bakkesplugins.com con su imagen, autor, tamaño en disco y estado.
 - **Delete selected** borra los mapas que no quieres y los pone en la lista negra, para que nunca se vuelvan a descargar.
 - Puedes seguir jugando mientras descarga. **Stop** cancela limpiamente.
@@ -56,12 +58,16 @@ El id es el número en la dirección del mapa, `bakkesplugins.com/maps/<id>`.
 previa (la de bakkesplugins.com, o una imagen dentro de la carpeta del mapa). No hace falta escanear el sitio.
 
 - **Doble clic** en un mapa para jugarlo en juego libre (comando `load_workshop` de BakkesMod). Sal antes de las partidas en línea.
-- Clic para seleccionar, Ctrl+clic para añadir uno, Mayús+clic para un rango.
-- Clic derecho: **Play in freeplay** (jugar), **Share: copy the map's link** (copia la dirección de su página en
-  bakkesplugins.com, para enviarla a un amigo), **Copy the direct download link** (enlace de descarga directa),
-  **Open on bakkesplugins.com**, **Open its folder** (abrir su carpeta), **Delete...** (borrar), **Blacklist** (lista negra).
+- Columnas: imagen, **Map** (con su tamaño), **Creator** (creador) y **Link** (enlace). Haz clic en el enlace para copiarlo:
+  una burbujita dice «Link copied!», listo para pegar a un amigo. Los creadores vienen de bakkesplugins.com.
+- Haz clic en la **estrella** para añadir un mapa a favoritos. La pestaña **Favorites** muestra solo esos mapas
+  (guardados en `data\DLeveryMaps\favorites.txt`).
+- Clic para seleccionar, Ctrl+clic para añadir uno, Mayús+clic para un rango. **Add to favorites** también sirve para la selección.
+- Clic derecho: **Play in freeplay** (jugar), **Add to favorites** (favorito), **Share: copy the map's link** (compartir),
+  **Copy the direct download link**, **Open on bakkesplugins.com**, **Open its folder**, **Delete & blacklist**
+  (borrar y lista negra), **Delete...**, **Blacklist**.
 
-Útil cuando un mapa se cuelga o no te gusta: **Delete...** con **Blacklist them** marcado lo quita para siempre.
+Cuando un mapa se cuelga o no te gusta: clic derecho > **Delete & blacklist**. Se borra al instante y nunca se vuelve a descargar.
 
 ### Todos los mapas del sitio
 
