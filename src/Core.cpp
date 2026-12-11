@@ -1527,6 +1527,7 @@ void Manager::BuildLocal()
 				std::wstring ext = LowerW(d.path().extension().wstring());
 				if (ext != L".udk" && ext != L".upk") continue;
 				lm.mapFile = PathToU8(d.path());
+				lm.fileName = PathToU8(d.path().filename());
 				lm.bytes = d.file_size(ec);
 				add(std::move(lm));
 				continue;
@@ -1548,6 +1549,7 @@ void Manager::BuildLocal()
 			ec.clear();
 			if (udk.empty() && upk.empty()) continue; // no map inside
 			lm.mapFile = PathToU8(udk.empty() ? upk : udk);
+			lm.fileName = PathToU8((udk.empty() ? upk : udk).filename());
 			if (!pic.empty()) lm.preview = PathToU8(pic);
 			add(std::move(lm));
 		}

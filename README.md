@@ -19,6 +19,7 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 - Finds the `mods` folder on its own (Workshop Map Loader setting, Steam or Epic install), or you choose it with **Browse...**.
 - Avoids the "Ambiguous package name" popup: a map whose package name is already used is not installed, and extra copies are moved out of the game.
 - **Show your maps**: every map in your mods folder with its preview picture. **Double-click a map to play it in freeplay.**
+- **F4 opens DLeveryMaps** anywhere in game. Change the key (or turn it off) in the **Bind** section.
 - Click a map's link to copy it for a friend (a bubble confirms it). A **Creator** column shows who made each map.
 - **Favorites**: click the star next to a map (or right-click it) and find it in the **Favorites** tab.
 - Right-click a map to share it, or **Delete & blacklist** it in one click when it crashes or you don't like it.
@@ -33,7 +34,7 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 1. Start **BakkesMod** (and Rocket League, if you like).
 2. Open the [DLeveryMaps page on bakkesplugins.com](https://bakkesplugins.com/plugin/933) and click **Install**. If your browser asks to open BakkesMod, allow it.
 3. Or, in game: press **F2**, go to **Plugins > Plugin Manager**, enter the plugin ID `933` and click **Install**.
-4. Press **F2**, open **Plugins > DLeveryMaps** and click **Download all maps**.
+4. Press **F4** (or **F2** > **Plugins > DLeveryMaps**) and click **Download all maps**.
 
 BakkesMod keeps the plugin up to date for you.
 
@@ -69,7 +70,8 @@ the map's address, `bakkesplugins.com/maps/<id>`.
 (from bakkesplugins.com, or a picture inside the map's folder). It works without scanning the site.
 
 - **Double-click** a map to play it in freeplay (BakkesMod's `load_workshop`). Leave online matches first.
-- Columns: picture, **Map** (with its size), **Creator**, and **Link**. Click the link to copy it: a small bubble
+- Columns: picture, **Map** (with its size), **Map file** (the real `.upk`/`.udk` name, e.g. `LethMinigolf3Final.upk`),
+  **Creator**, and **Link**. The map file name is often easier to find with **Search** than the site title; click it to copy it. Click the link to copy it: a small bubble
   says "Link copied!", ready to paste to a friend. Creators come from bakkesplugins.com (read in the background and kept).
 - Click the **star** to add a map to your favorites. The **Favorites** tab lists only those maps
   (saved in `data\DLeveryMaps\favorites.txt`).

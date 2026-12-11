@@ -21,6 +21,7 @@ Por **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 - Encuentra la carpeta `mods` por sí solo (ajuste del Workshop Map Loader, instalación de Steam o Epic), o la eliges con **Browse...**.
 - Evita el aviso «Ambiguous package name»: un mapa cuyo nombre de paquete ya está en uso no se instala, y las copias sobrantes se sacan del juego.
 - **Show your maps**: todos los mapas de tu carpeta mods con su imagen de vista previa. **Haz doble clic en un mapa para jugarlo en juego libre (freeplay).**
+- **F4 abre DLeveryMaps** en cualquier momento del juego. Cambia la tecla (o desactívala) en la sección **Bind**.
 - Haz clic en el enlace de un mapa para copiarlo y enviarlo a un amigo (una burbuja lo confirma). Una columna **Creator** muestra quién hizo cada mapa.
 - **Favoritos**: haz clic en la estrella junto a un mapa (o clic derecho) y encuéntralo en la pestaña **Favorites**.
 - Clic derecho en un mapa para compartirlo, o **Delete & blacklist** para borrarlo y ponerlo en la lista negra con un clic.
@@ -35,7 +36,7 @@ Por **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 1. Abre **BakkesMod** (y Rocket League, si quieres).
 2. Abre la [página de DLeveryMaps en bakkesplugins.com](https://bakkesplugins.com/plugin/933) y haz clic en **Install**. Si el navegador pide abrir BakkesMod, acéptalo.
 3. O, en el juego: pulsa **F2**, ve a **Plugins > Plugin Manager**, escribe el ID del plugin `933` y haz clic en **Install**.
-4. Pulsa **F2**, abre **Plugins > DLeveryMaps** y haz clic en **Download all maps**.
+4. Pulsa **F4** (o **F2** > **Plugins > DLeveryMaps**) y haz clic en **Download all maps**.
 
 BakkesMod mantiene el plugin actualizado por ti.
 
@@ -71,7 +72,8 @@ El id es el número en la dirección del mapa, `bakkesplugins.com/maps/<id>`.
 previa (la de bakkesplugins.com, o una imagen dentro de la carpeta del mapa). No hace falta escanear el sitio.
 
 - **Doble clic** en un mapa para jugarlo en juego libre (comando `load_workshop` de BakkesMod). Sal antes de las partidas en línea.
-- Columnas: imagen, **Map** (con su tamaño), **Creator** (creador) y **Link** (enlace). Haz clic en el enlace para copiarlo:
+- Columnas: imagen, **Map** (con su tamaño), **Map file** (el nombre real del archivo `.upk`/`.udk`, p. ej. `LethMinigolf3Final.upk`),
+  **Creator** (creador) y **Link** (enlace). El nombre del archivo suele ser más fácil de encontrar con **Search** que el título del sitio; haz clic para copiarlo. Haz clic en el enlace para copiarlo:
   una burbujita dice «Link copied!», listo para pegar a un amigo. Los creadores vienen de bakkesplugins.com.
 - Haz clic en la **estrella** para añadir un mapa a favoritos. La pestaña **Favorites** muestra solo esos mapas
   (guardados en `data\DLeveryMaps\favorites.txt`).

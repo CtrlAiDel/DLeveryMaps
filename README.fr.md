@@ -21,6 +21,7 @@ Par **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 - Trouve le dossier `mods` tout seul (réglage du Workshop Map Loader, installation Steam ou Epic), ou vous le choisissez avec **Browse...**.
 - Évite le message « Ambiguous package name » : une map dont le nom de package est déjà utilisé n'est pas installée, et les copies en trop sont sorties du jeu.
 - **Show your maps** : toutes les maps de votre dossier mods avec leur image d'aperçu. **Double-cliquez sur une map pour y jouer en partie libre (freeplay).**
+- **F4 ouvre DLeveryMaps** partout en jeu. Changez la touche (ou désactivez-la) dans la section **Bind**.
 - Cliquez sur le lien d'une map pour le copier et l'envoyer à un ami (une bulle le confirme). Une colonne **Creator** indique qui a créé chaque map.
 - **Favoris** : cliquez sur l'étoile à côté d'une map (ou clic droit) et retrouvez-la dans l'onglet **Favorites**.
 - Clic droit sur une map pour la partager, ou **Delete & blacklist** pour la supprimer et la mettre sur liste noire en un clic.
@@ -35,7 +36,7 @@ Par **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 1. Lancez **BakkesMod** (et Rocket League si vous voulez).
 2. Ouvrez la [page de DLeveryMaps sur bakkesplugins.com](https://bakkesplugins.com/plugin/933) et cliquez sur **Install**. Si le navigateur demande d'ouvrir BakkesMod, acceptez.
 3. Ou, en jeu : appuyez sur **F2**, allez dans **Plugins > Plugin Manager**, entrez l'ID du plugin `933` et cliquez sur **Install**.
-4. Appuyez sur **F2**, ouvrez **Plugins > DLeveryMaps** et cliquez sur **Download all maps**.
+4. Appuyez sur **F4** (ou **F2** > **Plugins > DLeveryMaps**) et cliquez sur **Download all maps**.
 
 BakkesMod garde le plugin à jour pour vous.
 
@@ -71,7 +72,8 @@ L'id est le numéro dans l'adresse de la map, `bakkesplugins.com/maps/<id>`.
 leur image d'aperçu (celle de bakkesplugins.com, ou une image dans le dossier de la map). Pas besoin de scanner le site.
 
 - **Double-cliquez** sur une map pour y jouer en partie libre (commande `load_workshop` de BakkesMod). Quittez d'abord les parties en ligne.
-- Colonnes : image, **Map** (avec sa taille), **Creator** (créateur) et **Link** (lien). Cliquez sur le lien pour le copier :
+- Colonnes : image, **Map** (avec sa taille), **Map file** (le vrai nom du fichier `.upk`/`.udk`, ex. `LethMinigolf3Final.upk`),
+  **Creator** (créateur) et **Link** (lien). Le nom du fichier est souvent plus facile à trouver avec **Search** que le titre du site ; cliquez dessus pour le copier. Cliquez sur le lien pour le copier :
   une petite bulle affiche « Link copied! », prêt à coller pour un ami. Les créateurs viennent de bakkesplugins.com.
 - Cliquez sur l'**étoile** pour mettre une map en favori. L'onglet **Favorites** ne montre que celles-ci
   (enregistrées dans `data\DLeveryMaps\favorites.txt`).

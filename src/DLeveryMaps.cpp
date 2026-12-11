@@ -108,7 +108,10 @@ void DLeveryMaps::onLoad()
 	// The job also lists the player's maps.
 	if (pathBuf_[0]) mgr_.StartFixDuplicates();
 
-	cvarManager->log("DLeveryMaps loaded. Open F2 > Plugins > DLeveryMaps. Install folder: " +
+	ApplyBind("", false);
+
+	cvarManager->log("DLeveryMaps loaded. Press " + (openKey_.empty() ? std::string("F2 > Plugins > DLeveryMaps") : openKey_) +
+	                 " to open it. Install folder: " +
 	                 std::string(pathBuf_));
 }
 
@@ -122,6 +125,115 @@ void DLeveryMaps::onUnload()
 void DLeveryMaps::SetImGuiContext(uintptr_t ctx)
 {
 	ImGui::SetCurrentContext(reinterpret_cast<ImGuiContext*>(ctx));
+}
+
+static const std::string kOpenCommand = "togglemenu dleverymaps";
+static bool IsOurBind(const std::string& bind) { return bind.find("dleverymaps") != std::string::npos; }
+
+void DLeveryMaps::Render()
+{
+	ImGui::SetNextWindowSize(ImVec2(1050, 800), ImGuiCond_FirstUseEver);
+	bool open = true;
+	if (ImGui::Begin("DLeveryMaps", &open)) RenderSettings();
+	ImGui::End();
+	if (!open) {
+		auto cm = cvarManager;
+		gameWrapper->Execute([cm](GameWrapper*) { cm->executeCommand(kOpenCommand); });
+	}
+}
+
+bool DLeveryMaps::ShouldBlockInput()
+{
+	return ImGui::GetIO().WantCaptureMouse || ImGui::GetIO().WantCaptureKeyboard;
+}
+
+// Binds openKey_ to open the window. Removes our bind from oldKey. Never replaces someone else's bind unless forced.
+void DLeveryMaps::ApplyBind(const std::string& oldKey, bool force)
+{
+	if (!oldKey.empty() && oldKey != openKey_ && IsOurBind(cvarManager->getBindStringForKey(oldKey)))
+		cvarManager->removeBind(oldKey);
+	bindConflict_.clear();
+	if (openKey_.empty()) return;
+	std::string cur = cvarManager->getBindStringForKey(openKey_);
+	if (cur.empty() || IsOurBind(cur) || force) cvarManager->setBind(openKey_, kOpenCommand);
+	else bindConflict_ = cur;
+}
+
+// Keys the Bind button can catch (Unreal key names, as BakkesMod binds use them).
+static const char* kBindableKeys[] = {
+	"F1", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+	"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V",
+	"W", "X", "Y", "Z", "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+	"NumPadZero", "NumPadOne", "NumPadTwo", "NumPadThree", "NumPadFour", "NumPadFive", "NumPadSix", "NumPadSeven",
+	"NumPadEight", "NumPadNine", "Multiply", "Add", "Subtract", "Decimal", "Divide",
+	"Insert", "Home", "End", "PageUp", "PageDown", "Delete", "Tab", "CapsLock", "Pause", "ScrollLock",
+	"LeftShift", "RightShift", "LeftControl", "RightControl", "LeftAlt", "RightAlt",
+	"Up", "Down", "Left", "Right", "Tilde", "Semicolon", "Equals", "Comma", "Underscore", "Period", "Slash",
+	"LeftBracket", "RightBracket", "Backslash", "Quote",
+	"MiddleMouseButton", "ThumbMouseButton", "ThumbMouseButton2"};
+static const char* kDefaultOpenKey = "F4";
+
+void DLeveryMaps::RenderBindSection()
+{
+	const ImVec4 grey(0.6f, 0.6f, 0.6f, 1), yellow(1, 0.85f, 0.3f, 1), blue(0.45f, 0.75f, 1, 1);
+
+	if (waitingForKey_) {
+		if (keyIndex_.empty())
+			for (const char* k : kBindableKeys) keyIndex_.push_back({k, gameWrapper->GetFNameIndexByString(k)});
+		if (gameWrapper->IsKeyPressed(gameWrapper->GetFNameIndexByString("Escape"))) {
+			waitingForKey_ = false; // cancel
+		} else {
+			for (auto& [name, idx] : keyIndex_)
+				if (idx > 0 && gameWrapper->IsKeyPressed(idx)) {
+					std::string old = openKey_;
+					openKey_ = name;
+					waitingForKey_ = false;
+					ApplyBind(old, false);
+					SaveSettings();
+					break;
+				}
+		}
+	}
+
+	ImGui::TextUnformatted("Bind: open DLeveryMaps with");
+	ImGui::SameLine();
+	std::string label = waitingForKey_ ? "Press a key... (Esc to cancel)"
+	                    : openKey_.empty() ? "No key - click to bind" : openKey_;
+	if (waitingForKey_) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.4f, 0.7f, 1));
+	if (ImGui::Button((label + "###bindkey").c_str(), ImVec2(220, 0))) waitingForKey_ = !waitingForKey_;
+	if (waitingForKey_) ImGui::PopStyleColor();
+	if (ImGui::IsItemHovered() && !waitingForKey_) ImGui::SetTooltip("Click, then press the key you want");
+	if (openKey_ != kDefaultOpenKey) {
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Reset to F4")) {
+			std::string old = openKey_;
+			openKey_ = kDefaultOpenKey;
+			waitingForKey_ = false;
+			ApplyBind(old, false);
+			SaveSettings();
+		}
+	}
+	if (!openKey_.empty()) {
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Unbind")) {
+			std::string old = openKey_;
+			openKey_.clear();
+			waitingForKey_ = false;
+			ApplyBind(old, false);
+			SaveSettings();
+		}
+	}
+	if (waitingForKey_)
+		ImGui::TextColored(blue, "Press the key you want to use to open DLeveryMaps.");
+	else if (openKey_.empty())
+		ImGui::TextColored(grey, "No key: open it from F2 > Plugins > DLeveryMaps.");
+	else if (bindConflict_.empty())
+		ImGui::TextColored(grey, "Press %s in game to open or close this window (F2 > Plugins still works).", openKey_.c_str());
+	if (!bindConflict_.empty()) {
+		ImGui::TextColored(yellow, "%s is already bound to: %s", openKey_.c_str(), bindConflict_.c_str());
+		ImGui::SameLine();
+		if (ImGui::SmallButton(("Use " + openKey_ + " for DLeveryMaps anyway").c_str())) ApplyBind("", true);
+	}
 }
 
 void DLeveryMaps::LoadSettings()
@@ -140,6 +252,7 @@ void DLeveryMaps::LoadSettings()
 		else if (k == "mode") mode_ = std::max(0, std::min(2, atoi(v.c_str())));
 		else if (k == "view") view_ = std::max(0, std::min((int)IM_ARRAYSIZE(kViews) - 1, atoi(v.c_str())));
 		else if (k == "blacklist_on_delete") blacklistOnDelete_ = v == "1";
+		else if (k == "open_key") openKey_ = v;
 	}
 }
 
@@ -155,6 +268,7 @@ void DLeveryMaps::SaveSettings()
 	out << "mode=" << mode_ << "\n";
 	out << "view=" << view_ << "\n";
 	out << "blacklist_on_delete=" << (blacklistOnDelete_ ? 1 : 0) << "\n";
+	out << "open_key=" << openKey_ << "\n";
 }
 
 void DLeveryMaps::ApplyPath()
@@ -268,6 +382,8 @@ void DLeveryMaps::RenderSettings()
 		mgr_.SetUpdateInstalled(updateInstalled_);
 		SaveSettings();
 	}
+
+	RenderBindSection();
 
 	// ---- actions
 	ImGui::Spacing();
@@ -520,14 +636,14 @@ static bool StarButton(bool on)
 }
 
 // A link: blue, underlined on hover, hand cursor. Returns true when clicked.
-static bool Link(const char* text)
+static bool Link(const char* text, const char* tip = "Click to copy the link")
 {
 	ImGui::TextColored(ImVec4(0.45f, 0.75f, 1, 1), "%s", text);
 	if (!ImGui::IsItemHovered()) return false;
 	ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 	ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
 	ImGui::GetWindowDrawList()->AddLine(ImVec2(a.x, b.y), b, IM_COL32(115, 190, 255, 255));
-	ImGui::SetTooltip("Click to copy the link");
+	ImGui::SetTooltip("%s", tip);
 	return ImGui::IsMouseClicked(0);
 }
 
@@ -541,6 +657,7 @@ void DLeveryMaps::PlayMap(const dlm::LocalMap& m)
 			return;
 		}
 		cm->executeCommand("closemenu settings");
+		cm->executeCommand("closemenu dleverymaps");
 		cm->executeCommand("load_workshop \"" + path + "\"");
 	});
 	ShowBubble("Starting " + title + "...", true);
@@ -635,7 +752,7 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 		if (!filter.empty()) {
 			dlm::PageInfo pi = infoOf(m, false);
 			if (ToLower(pi.title).find(filter) == std::string::npos && ToLower(pi.author).find(filter) == std::string::npos &&
-			    ToLower(m.name).find(filter) == std::string::npos)
+			    ToLower(m.name).find(filter) == std::string::npos && ToLower(m.fileName).find(filter) == std::string::npos)
 				continue;
 		}
 		rows.push_back(i);
@@ -686,6 +803,7 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 		}
 	}
 	ImGui::TextColored(grey, "Double-click a map to play it. Click its link to copy it. Click the star to add it to your favorites. Right-click for more.");
+	ImGui::TextColored(grey, "Map file is the map's real file name (.upk/.udk): type it in Search to find a map faster. Click it to copy it.");
 
 	if (!s.localScanned) {
 		ImGui::TextColored(grey, s.busy ? "Reading your mods folder..." : "Press Refresh to list the maps in your mods folder.");
@@ -706,18 +824,21 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 	const float lineH = ImGui::GetTextLineHeightWithSpacing();
 	const float rowH = showPictures_ ? thumbH : lineH * 2;
 	ImGui::BeginChild(favoritesOnly ? "favs" : "yours", ImVec2(0, showPictures_ ? 440.f : 340.f), true);
-	ImGui::Columns(4, "yourcols");
+	ImGui::Columns(5, "yourcols");
 	static bool widthsSet = false, widthsWithPictures = false;
 	if (!widthsSet || widthsWithPictures != showPictures_) {
 		ImGui::SetColumnWidth(0, showPictures_ ? thumbW + 16 : 8);
-		ImGui::SetColumnWidth(1, 380);
-		ImGui::SetColumnWidth(2, 170);
+		ImGui::SetColumnWidth(1, 330);
+		ImGui::SetColumnWidth(2, 220);
+		ImGui::SetColumnWidth(3, 150);
 		widthsSet = true;
 		widthsWithPictures = showPictures_;
 	}
 	// Column titles
 	ImGui::NextColumn();
 	ImGui::TextColored(grey, "Map");
+	ImGui::NextColumn();
+	ImGui::TextColored(grey, "Map file (.upk)");
 	ImGui::NextColumn();
 	ImGui::TextColored(grey, "Creator");
 	ImGui::NextColumn();
@@ -803,6 +924,10 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 			std::string sub = FormatBytes(m.bytes);
 			if (info.title != m.name) sub += "  -  " + m.name;
 			ImGui::TextColored(grey, "%s", sub.c_str());
+			ImGui::NextColumn();
+
+			// map file: the real .upk/.udk name, easier to search for
+			if (Link(m.fileName.c_str(), "Click to copy the file name")) CopyText(m.fileName, "File name");
 			ImGui::NextColumn();
 
 			// creator
