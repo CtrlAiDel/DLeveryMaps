@@ -8,6 +8,7 @@
 #endif
 #include <windows.h>
 #include <winhttp.h>
+#include <wincodec.h>
 
 #include <algorithm>
 #include <cctype>
@@ -15,10 +16,13 @@
 #include <iterator>
 #include <chrono>
 #include <fstream>
+#include <optional>
 #include <set>
 #include <sstream>
 
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "ole32.lib")
 
 namespace dlm {
 
@@ -35,6 +39,7 @@ const char* StateName(MapState s)
 	case MapState::Done: return "Installed (new)";
 	case MapState::Failed: return "Failed";
 	case MapState::Duplicate: return "Duplicate (skipped)";
+	case MapState::Blacklisted: return "Blacklisted";
 	}
 	return "?";
 }
@@ -275,6 +280,41 @@ std::vector<int> ParseMapIds(const std::string& html)
 	return ids;
 }
 
+static std::string Between(const std::string& s, size_t from, const std::string& open, const std::string& close,
+                           size_t limit = std::string::npos)
+{
+	size_t a = s.find(open, from);
+	if (a == std::string::npos || a >= limit) return {};
+	a += open.size();
+	size_t b = s.find(close, a);
+	if (b == std::string::npos || b > limit) return {};
+	return s.substr(a, b - a);
+}
+
+std::vector<MapEntry> ParseListCards(const std::string& html)
+{
+	std::vector<MapEntry> cards;
+	const std::string key = "<a href=\"/maps/";
+	for (size_t p = html.find(key); p != std::string::npos;) {
+		size_t a = p + key.size(), b = a;
+		while (b < html.size() && std::isdigit((unsigned char)html[b])) ++b;
+		size_t next = html.find(key, b);
+		if (b > a && b < html.size() && html[b] == '"') {
+			MapEntry m;
+			m.id = std::atoi(html.substr(a, b - a).c_str());
+			std::string img = Between(html, b, "src=\"https://cdn.bakkesplugins.com/uploads/", "\"", next);
+			if (!img.empty()) m.image = "https://cdn.bakkesplugins.com/uploads/" + HtmlDecode(img);
+			size_t h2 = html.find("<h2", b);
+			if (h2 != std::string::npos && h2 < next) m.title = Trim(HtmlDecode(Between(html, h2, ">", "</h2>", next)));
+			size_t au = html.find("<span class=\"truncate", b);
+			if (au != std::string::npos && au < next) m.author = Trim(HtmlDecode(Between(html, au, "title=\"", "\"", next)));
+			cards.push_back(m);
+		}
+		p = next;
+	}
+	return cards;
+}
+
 int ParsePageCount(const std::string& html)
 {
 	std::string s = html;
@@ -296,6 +336,8 @@ bool ParseMapPage(const std::string& html, MapEntry& out)
 		out.title = Trim(title);
 	}
 	if (out.title.empty()) out.title = "Map " + std::to_string(out.id);
+	std::string img = HtmlDecode(Between(html, 0, "property=\"og:image\" content=\"", "\""));
+	if (img.rfind("https://", 0) == 0) out.image = img;
 
 	// Download button: first CDN upload link that is an archive (not a preview image).
 	out.url.clear();
@@ -400,6 +442,159 @@ bool ExtractZip(const fs::path& zip, const fs::path& destDir, std::string& err)
 	return code == 0;
 }
 
+namespace {
+template <class T> struct Com {
+	T* p = nullptr;
+	~Com() { if (p) p->Release(); }
+	T** operator&() { return &p; }
+	T* operator->() { return p; }
+};
+} // namespace
+
+bool ConvertToPng(const fs::path& in, const fs::path& out, unsigned maxWidth, std::string& err)
+{
+	auto bad = [&](const char* what, HRESULT hr) {
+		char buf[32];
+		snprintf(buf, sizeof(buf), " (0x%08lX)", (unsigned long)hr);
+		err = std::string(what) + buf;
+		return false;
+	};
+	Com<IWICImagingFactory> f;
+	HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f));
+	if (FAILED(hr)) return bad("WIC unavailable", hr);
+	Com<IWICBitmapDecoder> dec;
+	if (FAILED(hr = f->CreateDecoderFromFilename(in.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)))
+		return bad("Unknown picture format", hr);
+	Com<IWICBitmapFrameDecode> frame;
+	if (FAILED(hr = dec->GetFrame(0, &frame))) return bad("Cannot read the picture", hr);
+	UINT w = 0, h = 0;
+	frame->GetSize(&w, &h);
+	if (!w || !h) return bad("Empty picture", E_FAIL);
+	IWICBitmapSource* src = frame.p;
+	Com<IWICBitmapScaler> scaler;
+	UINT ow = w, oh = h;
+	if (maxWidth && w > maxWidth) {
+		ow = maxWidth;
+		oh = std::max<UINT>(1, (UINT)((uint64_t)h * maxWidth / w));
+		if (FAILED(hr = f->CreateBitmapScaler(&scaler)) ||
+		    FAILED(hr = scaler->Initialize(frame.p, ow, oh, WICBitmapInterpolationModeFant)))
+			return bad("Cannot scale the picture", hr);
+		src = scaler.p;
+	}
+	Com<IWICFormatConverter> conv;
+	if (FAILED(hr = f->CreateFormatConverter(&conv)) ||
+	    FAILED(hr = conv->Initialize(src, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0,
+	                                 WICBitmapPaletteTypeCustom)))
+		return bad("Cannot convert the picture", hr);
+
+	fs::path tmp = out;
+	tmp += L".tmp";
+	std::error_code ec;
+	{
+		Com<IWICStream> st;
+		Com<IWICBitmapEncoder> enc;
+		Com<IWICBitmapFrameEncode> fe;
+		Com<IPropertyBag2> props;
+		WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
+		if (FAILED(hr = f->CreateStream(&st)) || FAILED(hr = st->InitializeFromFilename(tmp.c_str(), GENERIC_WRITE)) ||
+		    FAILED(hr = f->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) ||
+		    FAILED(hr = enc->Initialize(st.p, WICBitmapEncoderNoCache)) || FAILED(hr = enc->CreateNewFrame(&fe, &props)) ||
+		    FAILED(hr = fe->Initialize(props.p)) || FAILED(hr = fe->SetSize(ow, oh)) ||
+		    FAILED(hr = fe->SetPixelFormat(&fmt)) || FAILED(hr = fe->WriteSource(conv.p, nullptr)) ||
+		    FAILED(hr = fe->Commit()) || FAILED(hr = enc->Commit())) {
+			bad("Cannot write the PNG", hr);
+			hr = E_FAIL;
+		}
+	}
+	if (FAILED(hr)) { fs::remove(tmp, ec); return false; }
+	fs::remove(out, ec);
+	fs::rename(tmp, out, ec);
+	if (ec) { err = "Rename failed: " + ec.message(); return false; }
+	return true;
+}
+
+static std::string UrlEncode(const std::string& s)
+{
+	std::string out;
+	char buf[4];
+	for (unsigned char c : s) {
+		if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out += (char)c;
+		else { snprintf(buf, sizeof(buf), "%%%02X", c); out += buf; }
+	}
+	return out;
+}
+
+ThumbCache::~ThumbCache()
+{
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		stop_ = true;
+	}
+	cancel_ = true;
+	cv_.notify_all();
+	for (auto& t : threads_)
+		if (t.joinable()) t.join();
+}
+
+void ThumbCache::SetFolder(const fs::path& p)
+{
+	std::lock_guard<std::mutex> lk(mtx_);
+	folder_ = p;
+}
+
+fs::path ThumbCache::Get(int id, const std::string& imageUrl)
+{
+	std::lock_guard<std::mutex> lk(mtx_);
+	if (folder_.empty() || stop_) return {};
+	fs::path png = folder_ / (std::to_wstring(id) + L".png");
+	auto it = state_.find(id);
+	if (it != state_.end()) return it->second == St::Ready ? png : fs::path();
+	std::error_code ec;
+	if (fs::exists(png, ec)) { state_[id] = St::Ready; return png; }
+	if (imageUrl.empty()) return {};
+	state_[id] = St::Queued;
+	queue_.emplace_back(id, imageUrl);
+	if (threads_.empty())
+		for (int k = 0; k < 2; ++k) threads_.emplace_back([this] { Worker(); });
+	cv_.notify_one();
+	return {};
+}
+
+void ThumbCache::Worker()
+{
+	HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	for (;;) {
+		std::pair<int, std::string> job;
+		fs::path folder;
+		{
+			std::unique_lock<std::mutex> lk(mtx_);
+			cv_.wait(lk, [&] { return stop_ || !queue_.empty(); });
+			if (stop_) break;
+			job = queue_.back(); // newest request first: the rows on screen now
+			queue_.pop_back();
+			folder = folder_;
+		}
+		std::error_code ec;
+		fs::create_directories(folder, ec);
+		fs::path dl = folder / (std::to_wstring(job.first) + L".download");
+		fs::path png = folder / (std::to_wstring(job.first) + L".png");
+		// The site resizes pictures for its own pages: 256 px wide is a few KB instead of a full screenshot.
+		const std::string urls[] = {std::string(kSiteRoot) + "/_next/image?url=" + UrlEncode(job.second) + "&w=256&q=75",
+		                            job.second};
+		bool ok = false;
+		for (auto& u : urls) {
+			HttpResult r;
+			std::string err;
+			if (HttpDownloadFile(u, dl, r, &cancel_, nullptr) && ConvertToPng(dl, png, 256, err)) { ok = true; break; }
+			if (cancel_) break;
+		}
+		fs::remove(dl, ec);
+		std::lock_guard<std::mutex> lk(mtx_);
+		state_[job.first] = ok ? St::Ready : St::Failed;
+	}
+	if (SUCCEEDED(co)) CoUninitialize();
+}
+
 static bool HasAnyFile(const fs::path& dir)
 {
 	std::error_code ec;
@@ -422,10 +617,29 @@ static bool HasMapFile(const fs::path& dir)
 	return false;
 }
 
+// Bytes in a folder, or nothing when it holds no file.
+static std::optional<uint64_t> FolderSize(const fs::path& dir)
+{
+	std::error_code ec;
+	if (!fs::is_directory(dir, ec)) return std::nullopt;
+	bool any = false;
+	uint64_t bytes = 0;
+	for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator();
+	     it.increment(ec))
+		if (it->is_regular_file(ec)) {
+			any = true;
+			bytes += it->file_size(ec);
+		}
+	if (!any) return std::nullopt;
+	return bytes;
+}
+
 // ---------------------------------------------------------------- manager
 
 static const wchar_t* kManifest = L".dleverymaps.tsv";
 static const wchar_t* kTempDir = L".dleverymaps_tmp";
+static const wchar_t* kBlacklist = L"blacklist.txt"; // in the data folder
+static const wchar_t* kCatalog = L"maps.tsv";        // the last scan, in the data folder
 // Manifest folder value for a map skipped because its package name is taken: "=DUP:<folder it duplicates>".
 static const std::string kDupPrefix = "=DUP:";
 static bool IsDupRow(const std::string& folder) { return folder.rfind(kDupPrefix, 0) == 0; }
@@ -452,7 +666,12 @@ void Manager::SetModsFolder(const fs::path& p)
 		if (p == mods_) return;
 		mods_ = p;
 	}
-	if (!busy_ && scanned_) {
+	bool hasMaps;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		hasMaps = !maps_.empty();
+	}
+	if (!busy_ && hasMaps) {
 		LoadManifest();
 		RefreshStates();
 	}
@@ -468,6 +687,145 @@ void Manager::StartScan() { Start(Job::Scan); }
 void Manager::StartDownloadAll() { Start(Job::Download); }
 void Manager::StartFixDuplicates() { Start(Job::FixDuplicates); }
 void Manager::StartDeleteDuplicates() { Start(Job::DeleteDuplicates); }
+
+void Manager::StartDeleteMaps(const std::vector<int>& ids, bool blacklist)
+{
+	if (busy_ || ids.empty()) return;
+	jobIds_ = ids;
+	jobFlag_ = blacklist;
+	Start(Job::DeleteMaps);
+}
+
+void Manager::StartBlacklist(const std::vector<int>& ids, bool on)
+{
+	if (busy_ || ids.empty()) return;
+	jobIds_ = ids;
+	jobFlag_ = on;
+	Start(Job::Blacklist);
+}
+
+fs::path Manager::BlacklistFile()
+{
+	std::lock_guard<std::mutex> lk(mtx_);
+	return data_.empty() ? fs::path() : data_ / kBlacklist;
+}
+
+void Manager::SetDataFolder(const fs::path& p)
+{
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		data_ = p;
+	}
+	LoadBlacklist(); // the saved map list is read by the next job, off the game thread
+}
+
+void Manager::LoadBlacklist()
+{
+	fs::path file = BlacklistFile();
+	std::map<int, std::string> rows;
+	std::ifstream in(file);
+	std::string line;
+	while (in && std::getline(in, line)) {
+		if (!line.empty() && line.back() == '\r') line.pop_back();
+		if (line.empty() || line[0] == '#') continue;
+		int id = std::atoi(line.c_str());
+		if (id <= 0) continue;
+		size_t tab = line.find('\t');
+		rows[id] = tab == std::string::npos ? std::string() : line.substr(tab + 1);
+	}
+	std::lock_guard<std::mutex> lk(mtx_);
+	blacklist_ = std::move(rows);
+}
+
+void Manager::SaveBlacklist()
+{
+	std::map<int, std::string> rows;
+	fs::path dir;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		rows = blacklist_;
+		dir = data_;
+	}
+	if (dir.empty()) return;
+	std::error_code ec;
+	fs::create_directories(dir, ec);
+	std::ofstream out(dir / kBlacklist, std::ios::trunc | std::ios::binary);
+	out << "# DLeveryMaps blacklist: these maps are never downloaded. One map per line: id<TAB>title\n";
+	for (auto& [id, title] : rows) out << id << '\t' << title << '\n';
+}
+
+static std::string NoTabs(std::string s)
+{
+	for (auto& c : s)
+		if (c == '\t' || c == '\n' || c == '\r') c = ' ';
+	return s;
+}
+
+void Manager::SaveCatalog()
+{
+	std::vector<MapEntry> maps;
+	fs::path dir;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		maps = maps_;
+		dir = data_;
+	}
+	if (dir.empty() || maps.empty()) return;
+	std::error_code ec;
+	fs::create_directories(dir, ec);
+	fs::path tmp = dir / L"maps.tsv.tmp";
+	{
+		std::ofstream out(tmp, std::ios::trunc | std::ios::binary);
+		for (auto& m : maps)
+			out << m.id << '\t' << NoTabs(m.title) << '\t' << m.url << '\t' << NoTabs(m.folder) << '\t' << m.image << '\t'
+			    << NoTabs(m.author) << '\n';
+		if (!out) return;
+	}
+	fs::remove(dir / kCatalog, ec);
+	fs::rename(tmp, dir / kCatalog, ec);
+}
+
+void Manager::LoadCatalog()
+{
+	fs::path dir;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		if (!maps_.empty() || data_.empty()) return;
+		dir = data_;
+	}
+	std::ifstream in(dir / kCatalog);
+	std::vector<MapEntry> maps;
+	std::string line;
+	while (in && std::getline(in, line)) {
+		if (!line.empty() && line.back() == '\r') line.pop_back();
+		std::vector<std::string> f;
+		std::istringstream ls(line);
+		for (std::string x; std::getline(ls, x, '\t');) f.push_back(x);
+		if (f.size() < 4) continue;
+		MapEntry m;
+		m.id = std::atoi(f[0].c_str());
+		m.title = f[1];
+		m.url = f[2];
+		m.folder = f[3];
+		if (f.size() > 4) m.image = f[4];
+		if (f.size() > 5) m.author = f[5];
+		if (m.id > 0 && !m.folder.empty()) maps.push_back(std::move(m));
+	}
+	if (maps.empty()) return;
+	LoadManifest();
+	size_t count = maps.size();
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		for (auto& m : maps) {
+			auto it = manifest_.find(m.id);
+			if (it != manifest_.end() && !IsDupRow(it->second.folder)) m.folder = it->second.folder;
+		}
+		if (!maps_.empty()) return;
+		maps_ = std::move(maps);
+	}
+	RefreshStates();
+	Log(false, "Map list from the last scan loaded (" + std::to_string(count) + " maps). \"Scan site\" refreshes it.");
+}
 
 void Manager::Start(Job job)
 {
@@ -491,8 +849,10 @@ Snapshot Manager::GetSnapshot()
 	s.log = log_;
 	s.status = status_;
 	s.busy = busy_;
-	s.scanned = scanned_;
+	s.scanned = scanned_ || !maps_.empty();
+	s.fromCache = !scanned_ && !maps_.empty();
 	s.sessionBytes = sessionBytes_;
+	s.blacklisted = blacklist_.size();
 	return s;
 }
 
@@ -562,16 +922,26 @@ void Manager::RefreshStates()
 {
 	std::vector<MapEntry> maps;
 	std::map<int, ManifestRow> manifest;
+	std::map<int, std::string> blacklist;
 	fs::path mods;
 	{
 		std::lock_guard<std::mutex> lk(mtx_);
 		maps = maps_;
 		manifest = manifest_;
+		blacklist = blacklist_;
 		mods = mods_;
 	}
 	for (auto& m : maps) {
 		m.error.clear();
 		m.bytesDone = m.bytesTotal = 0;
+		std::optional<uint64_t> size;
+		if (!mods.empty() && !m.folder.empty()) size = FolderSize(mods / U8Path(m.folder));
+		m.diskBytes = size.value_or(0);
+		if (blacklist.count(m.id)) {
+			m.state = MapState::Blacklisted;
+			if (size) m.error = "still in the mods folder";
+			continue;
+		}
 		if (m.url.empty()) { m.state = MapState::NoDownload; continue; }
 		auto dup = manifest.find(m.id);
 		if (dup != manifest.end() && IsDupRow(dup->second.folder) && dup->second.url == m.url) {
@@ -579,7 +949,7 @@ void Manager::RefreshStates()
 			m.error = "same file as \"" + dup->second.folder.substr(kDupPrefix.size()) + "\"";
 			continue;
 		}
-		bool installed = !mods.empty() && HasAnyFile(mods / U8Path(m.folder));
+		bool installed = size.has_value();
 		auto it = manifest.find(m.id);
 		if (!installed) m.state = MapState::Pending;
 		else if (it != manifest.end() && it->second.url != m.url) m.state = MapState::Update;
@@ -596,17 +966,26 @@ void Manager::Run(Job job)
 	bool ok = true;
 	int moved = 0;
 	try {
-		if (job == Job::DeleteDuplicates) {
+		if (job != Job::Scan) LoadCatalog(); // does nothing once there is a list
+		if (job == Job::DeleteDuplicates || job == Job::DeleteMaps || job == Job::Blacklist) {
 			// handled below
 		} else if (job == Job::FixDuplicates) {
 			moved = FixDuplicates();
-			if (scanned_) RefreshStates();
+			RefreshStates();
 		} else {
 			if (!scanned_ || !download) ok = Scan();
 			if (download && ok && !cancel_) Download();
 		}
 	} catch (const std::exception& e) {
 		Log(true, std::string("Unexpected error: ") + e.what());
+	}
+	if (job == Job::DeleteMaps || job == Job::Blacklist) {
+		try {
+			if (job == Job::DeleteMaps) DeleteMaps();
+			else ChangeBlacklist();
+		} catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
+		busy_ = false;
+		return;
 	}
 	if (job == Job::DeleteDuplicates) {
 		try { DeleteDuplicates(); } catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
@@ -623,7 +1002,7 @@ void Manager::Run(Job job)
 		return;
 	}
 
-	int installed = 0, done = 0, failed = 0, pending = 0, none = 0, update = 0, dups = 0;
+	int installed = 0, done = 0, failed = 0, pending = 0, none = 0, update = 0, dups = 0, black = 0;
 	{
 		std::lock_guard<std::mutex> lk(mtx_);
 		for (auto& m : maps_) {
@@ -634,6 +1013,7 @@ void Manager::Run(Job job)
 			case MapState::NoDownload: ++none; break;
 			case MapState::Update: ++update; break;
 			case MapState::Duplicate: ++dups; break;
+			case MapState::Blacklisted: ++black; break;
 			default: ++pending; break;
 			}
 		}
@@ -643,7 +1023,7 @@ void Manager::Run(Job job)
 	if (cancel_) s << "Stopped. ";
 	if (download)
 		s << done << " installed now, " << installed << " already there, " << failed << " failed, " << dups
-		  << " duplicates skipped, " << none << " without download";
+		  << " duplicates skipped, " << black << " blacklisted, " << none << " without download";
 	else
 		s << installed << " installed, " << pending << " to download, " << update << " updates, " << none
 		  << " without download";
@@ -673,6 +1053,8 @@ bool Manager::Scan()
 	if (!r.error.empty()) { Log(true, "Cannot reach bakkesplugins.com: " + r.error); return false; }
 	std::vector<int> ids = ParseMapIds(first);
 	std::set<int> seen(ids.begin(), ids.end());
+	std::map<int, MapEntry> cards;
+	for (auto& c : ParseListCards(first)) cards[c.id] = c;
 	int pages = ParsePageCount(first);
 	if (pages <= 0) pages = 100; // unknown: stop at the first page that adds nothing
 	for (int p = 2; p <= pages && !cancel_; ++p) {
@@ -680,6 +1062,7 @@ bool Manager::Scan()
 		std::string html = getWithRetry(std::string(kSiteRoot) + "/maps?page=" + std::to_string(p), r);
 		if (!r.error.empty()) { Log(true, "List page " + std::to_string(p) + ": " + r.error); continue; }
 		size_t before = ids.size();
+		for (auto& c : ParseListCards(html)) cards[c.id] = c;
 		for (int id : ParseMapIds(html))
 			if (seen.insert(id).second) ids.push_back(id);
 		if (ids.size() == before && pages == 100) break;
@@ -700,6 +1083,12 @@ bool Manager::Scan()
 			else {
 				m.title = "Map " + std::to_string(m.id);
 				Log(true, "Map page " + std::to_string(m.id) + ": " + rr.error);
+			}
+			auto card = cards.find(m.id);
+			if (card != cards.end()) {
+				if (m.image.empty()) m.image = card->second.image;
+				m.author = card->second.author;
+				if (!rr.error.empty() && !card->second.title.empty()) m.title = card->second.title;
 			}
 			found[i] = m;
 			size_t f = ++finished;
@@ -745,6 +1134,7 @@ bool Manager::Scan()
 		scanned_ = true;
 	}
 	RefreshStates();
+	SaveCatalog();
 	return true;
 }
 
@@ -900,6 +1290,75 @@ void Manager::InstallOne(size_t i)
 	} catch (const std::exception& e) {
 		fail(e.what());
 	}
+}
+
+void Manager::DeleteMaps()
+{
+	fs::path mods = GetModsFolder();
+	std::vector<MapEntry> targets;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		for (int id : jobIds_)
+			for (auto& m : maps_)
+				if (m.id == id) targets.push_back(m);
+	}
+	int deleted = 0, failed = 0;
+	uint64_t freed = 0;
+	for (auto& m : targets) {
+		if (cancel_) break;
+		SetStatus("Deleting " + m.title + "...");
+		std::error_code ec;
+		fs::path dir = mods.empty() || m.folder.empty() ? fs::path() : mods / U8Path(m.folder);
+		if (!dir.empty() && fs::exists(dir, ec)) {
+			uint64_t size = FolderSize(dir).value_or(0);
+			fs::remove_all(dir, ec);
+			if (ec) {
+				++failed;
+				Log(true, "Could not delete \"" + m.folder + "\": " + ec.message() +
+				              " (the game may be using it: leave that map or close Rocket League, then try again)");
+			} else {
+				++deleted;
+				freed += size;
+				Log(false, "Deleted " + m.title);
+			}
+		}
+		if (jobFlag_) {
+			std::lock_guard<std::mutex> lk(mtx_);
+			blacklist_[m.id] = NoTabs(m.title);
+		}
+	}
+	if (jobFlag_) SaveBlacklist();
+	RefreshStates();
+	char buf[256];
+	snprintf(buf, sizeof(buf), "Deleted %d maps (%.1f MB freed)%s%s", deleted, freed / double(1ull << 20),
+	         jobFlag_ ? ", blacklisted so they are not downloaded again" : "",
+	         failed ? (", " + std::to_string(failed) + " could not be deleted.").c_str() : ".");
+	SetStatus(buf);
+	Log(failed > 0, buf);
+	if (onFinished) onFinished(buf);
+}
+
+void Manager::ChangeBlacklist()
+{
+	int changed = 0;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		for (int id : jobIds_) {
+			if (!jobFlag_) { changed += (int)blacklist_.erase(id); continue; }
+			if (blacklist_.count(id)) continue;
+			std::string title;
+			for (auto& m : maps_)
+				if (m.id == id) title = NoTabs(m.title);
+			blacklist_[id] = title;
+			++changed;
+		}
+	}
+	SaveBlacklist();
+	RefreshStates();
+	std::string msg = jobFlag_ ? "Blacklisted " + std::to_string(changed) + " maps (files kept, never downloaded again)."
+	                           : "Removed " + std::to_string(changed) + " maps from the blacklist; the next download gets them.";
+	SetStatus(msg);
+	Log(false, msg);
 }
 
 fs::path Manager::DuplicatesFolder()

@@ -4,6 +4,7 @@
 // No BakkesMod dependency here, so it can be tested from a console program.
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -30,6 +31,7 @@ enum class MapState {
 	Done,         // installed during this session
 	Failed,
 	Duplicate,    // its package file name is already used by another installed map
+	Blacklisted,  // the user deleted it and does not want it downloaded again
 };
 const char* StateName(MapState s);
 
@@ -38,6 +40,9 @@ struct MapEntry {
 	std::string title;   // UTF-8
 	std::string url;     // zip url, empty if the site has none
 	std::string folder;  // folder name under mods (UTF-8)
+	std::string image;   // preview picture url, empty if none
+	std::string author;
+	uint64_t diskBytes = 0; // size of its folder in the mods folder
 	MapState state = MapState::Pending;
 	std::string error;
 	uint64_t bytesDone = 0;
@@ -57,6 +62,8 @@ bool HttpDownloadFile(const std::string& url, const fs::path& dest, HttpResult& 
 
 // ---- Parsing ----
 std::vector<int> ParseMapIds(const std::string& html);
+// Map cards of a list page: id, title, author and preview picture.
+std::vector<MapEntry> ParseListCards(const std::string& html);
 int ParsePageCount(const std::string& html);
 bool ParseMapPage(const std::string& html, MapEntry& out);
 std::string HtmlDecode(const std::string& s);
@@ -68,6 +75,30 @@ std::string PathToU8(const fs::path& p);
 // Finds the mods folder: the Workshop Map Loader setting first, then the game's own folder.
 fs::path DetectModsFolder(const fs::path& bakkesmodPath);
 bool ExtractZip(const fs::path& zip, const fs::path& destDir, std::string& err);
+// Decodes any picture Windows can read and writes it as a PNG at most maxWidth pixels wide.
+bool ConvertToPng(const fs::path& in, const fs::path& out, unsigned maxWidth, std::string& err);
+
+// ---- Preview pictures ----
+// Downloads small previews of the maps in the background, into <folder>\<id>.png.
+class ThumbCache {
+public:
+	~ThumbCache();
+	void SetFolder(const fs::path& p);
+	// The PNG when it is on disk; otherwise queues a download (newest request first) and returns empty.
+	fs::path Get(int id, const std::string& imageUrl);
+
+private:
+	void Worker();
+	enum class St { Queued, Ready, Failed };
+	std::mutex mtx_;
+	std::condition_variable cv_;
+	fs::path folder_;
+	std::map<int, St> state_;
+	std::vector<std::pair<int, std::string>> queue_; // back = next
+	std::vector<std::thread> threads_;
+	bool stop_ = false;
+	std::atomic<bool> cancel_{false};
+};
 
 // ---- Manager ----
 struct LogLine {
@@ -81,7 +112,9 @@ struct Snapshot {
 	std::string status;
 	bool busy = false;
 	bool scanned = false;
+	bool fromCache = false; // the list was read from the last scan saved on disk
 	uint64_t sessionBytes = 0;
+	size_t blacklisted = 0;
 };
 
 class Manager {
@@ -92,6 +125,8 @@ public:
 	fs::path GetModsFolder();
 	void SetWorkers(int n) { workers_ = n < 1 ? 1 : (n > 6 ? 6 : n); }
 	void SetUpdateInstalled(bool b) { updateInstalled_ = b; }
+	// Where the blacklist and the saved map list live (bakkesmod\data\DLeveryMaps). Reads the blacklist.
+	void SetDataFolder(const fs::path& p);
 	// Testing aid: when not empty, only these map ids are downloaded.
 	void SetOnlyIds(const std::vector<int>& ids) { onlyIds_ = ids; }
 
@@ -103,6 +138,11 @@ public:
 	void StartFixDuplicates();
 	// Permanently deletes what FixDuplicates moved to DuplicatesFolder().
 	void StartDeleteDuplicates();
+	// Deletes the folders of these maps from the mods folder; with blacklist, they are never downloaded again.
+	void StartDeleteMaps(const std::vector<int>& ids, bool blacklist);
+	// Adds to or removes from the blacklist without touching any file.
+	void StartBlacklist(const std::vector<int>& ids, bool on);
+	fs::path BlacklistFile();
 	// Where duplicate folders are moved: <rocketleague>\DLeveryMaps_duplicates.
 	fs::path DuplicatesFolder();
 	void Stop();             // cancels and waits
@@ -116,8 +156,14 @@ public:
 	std::function<void(const std::string& summary)> onFinished;
 
 private:
-	enum class Job { Scan, Download, FixDuplicates, DeleteDuplicates };
+	enum class Job { Scan, Download, FixDuplicates, DeleteDuplicates, DeleteMaps, Blacklist };
 	void DeleteDuplicates();
+	void DeleteMaps();
+	void ChangeBlacklist();
+	void LoadBlacklist();
+	void SaveBlacklist();
+	void LoadCatalog();
+	void SaveCatalog();
 	// The game's CookedPCConsole folder when the mods folder is inside it (its files must never be shadowed).
 	fs::path GameContentFolder();
 	void Start(Job job);
@@ -153,6 +199,11 @@ private:
 	std::atomic<int> workers_{3};
 	std::atomic<bool> updateInstalled_{true};
 	std::vector<int> onlyIds_;
+
+	fs::path data_;
+	std::map<int, std::string> blacklist_;  // id -> title (for people reading the file)
+	std::vector<int> jobIds_;
+	bool jobFlag_ = false; // DeleteMaps: blacklist too; Blacklist: add (true) or remove
 
 	std::mutex installMtx_;                            // guards packages_ while installing
 	std::map<std::wstring, std::string> packages_;
