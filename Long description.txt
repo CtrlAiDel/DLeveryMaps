@@ -13,10 +13,14 @@ How it works
 No "Ambiguous package name" popups
 Several maps on the site are re-uploads of the same file, and two packages with the same name make Rocket League show an error at startup. DLeveryMaps never installs a map whose package name is already used. It moves extra copies out of the game, keeping folders you added yourself, and can delete them for good when you ask.
 
+Every map, your choice
+- The plugin lists every map with its preview picture, author, size on disk and status. Search by name or author, or show only installed, missing or blacklisted maps.
+- Select the maps you don't want and press "Delete selected". They are blacklisted, so "Download all maps" never brings them back. "Remove from blacklist" undoes it.
+
 Good to know
 - The full collection is about 18.6 GB of zips (December 2026), more once extracted. Check your free disk space first.
 - Some maps on the site have no download file, and a few links are dead. The plugin lists both.
-- Console commands: dlm_scan, dlm_download_all, dlm_fix_duplicates, dlm_delete_duplicates, dlm_stop.
+- Console commands: dlm_scan, dlm_download_all, dlm_fix_duplicates, dlm_delete_duplicates, dlm_stop, dlm_delete <id>, dlm_blacklist <id>, dlm_unblacklist <id>.
 
 Install
 Copy DLeveryMaps.dll into %APPDATA%\bakkesmod\bakkesmod\plugins and add "plugin load dleverymaps" to cfg\plugins.cfg, or run DLeveryMaps_Setup.exe from DLeveryMaps.aidellm.com.
