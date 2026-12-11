@@ -6,7 +6,7 @@ DLeveryMaps is a BakkesMod plugin that downloads every map listed on bakkesplugi
 
 How it works
 - Press F2, open Plugins > DLeveryMaps and press "Download all maps".
-- The plugin reads the whole map list from the site, then downloads and extracts the maps in the background, 3 at a time by default. You can keep playing, and "Stop" cancels cleanly.
+- The plugin reads the whole map list from the site, then downloads and extracts the maps in the background, 3 at a time by default (up to 10). You can keep playing, and "Stop" cancels cleanly.
 - Run it again whenever you like: maps you already have are skipped, and maps that changed on the site are updated.
 - The mods folder is found on its own (Workshop Map Loader setting, Steam or Epic install). You can change it with "Browse...".
 
@@ -14,7 +14,9 @@ No "Ambiguous package name" popups
 Several maps on the site are re-uploads of the same file, and two packages with the same name make Rocket League show an error at startup. DLeveryMaps never installs a map whose package name is already used. It moves extra copies out of the game, keeping folders you added yourself, and can delete them for good when you ask.
 
 Every map, your choice
-- The plugin lists every map with its preview picture, author, size on disk and status. Search by name or author, or show only installed, missing or blacklisted maps.
+- "Show your maps" lists the maps in your mods folder with their preview pictures. Double-click one to play it in freeplay.
+- Right-click a map to share its link with a friend, delete it, or blacklist it.
+- "Show all maps on the site" lists every map on bakkesplugins.com with its picture, author, size on disk and status.
 - Select the maps you don't want and press "Delete selected". They are blacklisted, so "Download all maps" never brings them back. "Remove from blacklist" undoes it.
 
 Good to know
@@ -23,7 +25,7 @@ Good to know
 - Console commands: dlm_scan, dlm_download_all, dlm_fix_duplicates, dlm_delete_duplicates, dlm_stop, dlm_delete <id>, dlm_blacklist <id>, dlm_unblacklist <id>.
 
 Install
-Copy DLeveryMaps.dll into %APPDATA%\bakkesmod\bakkesmod\plugins and add "plugin load dleverymaps" to cfg\plugins.cfg, or run DLeveryMaps_Setup.exe from DLeveryMaps.aidellm.com.
+Copy DLeveryMaps.dll into %APPDATA%\bakkesmod\bakkesmod\plugins and add "plugin load dleverymaps" to cfg\plugins.cfg, or run DLeveryMaps_Setup.exe from DLeveryMaps.aidellm.com. The setup also uninstalls (Settings > Apps > Installed apps).
 
 Maps are made by their authors and hosted on bakkesplugins.com. DLeveryMaps only downloads them for you.
 Open source (MIT).

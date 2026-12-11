@@ -1,5 +1,6 @@
 // DLeveryMaps Setup: copies the plugin into BakkesMod (%APPDATA%\bakkesmod\bakkesmod)
 // and asks where Rocket League's TAGame\CookedPCConsole\mods folder is.
+// It also uninstalls: the Uninstall button, "DLeveryMaps_Setup.exe /uninstall", or Windows' Installed apps.
 #include <windows.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <map>
 #include <string>
 #include <vector>
 #include "resource.h"
@@ -15,15 +17,21 @@
 namespace fs = std::filesystem;
 
 static const wchar_t* kTitle = L"DLeveryMaps Setup";
-enum { ID_EDIT = 100, ID_BROWSE = 101 };
+enum { ID_EDIT = 100, ID_BROWSE = 101, ID_UNINSTALL = 102 };
+static const wchar_t* kVersion = L"1.2.0";
+static const wchar_t* kUninstallKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DLeveryMaps";
 
 static HINSTANCE g_inst;
-static HWND g_wnd, g_edit, g_browse, g_ok, g_cancel;
+static HWND g_wnd, g_edit, g_browse, g_ok, g_cancel, g_uninstall;
 static int g_dpi = 96;
 static HFONT g_fBody, g_fSmall, g_fLabel, g_fTitle, g_fDone, g_fIcon, g_fIconBig;
 static HBRUSH g_footerBrush;
 static HICON g_icon;
 static bool g_done, g_editFocus, g_update;
+static bool g_uninstalled;     // the done screen is for an uninstall
+static bool g_oldRemoved;      // the old BakkesAllMaps plugin was removed
+static bool g_startUninstall;  // started with /uninstall
+static std::wstring g_doneNote;
 static fs::path g_bm;          // %APPDATA%\bakkesmod\bakkesmod
 static fs::path g_installed;   // mods folder written at install
 
@@ -274,6 +282,236 @@ static bool SaveInstallPath(const fs::path& file, const fs::path& mods, std::wst
 
 static void Fail(const std::wstring& msg) { MessageBoxW(g_wnd, msg.c_str(), kTitle, MB_ICONERROR); }
 
+// Removes every "plugin load <name>" line from plugins.cfg.
+static void DisablePlugin(const fs::path& cfg, const std::wstring& name)
+{
+	std::string text = ReadAll(cfg);
+	if (text.empty()) return;
+	std::istringstream in(text);
+	std::string line, out;
+	bool changed = false;
+	std::wstring key = L"plugin load " + Lower(name);
+	while (std::getline(in, line)) {
+		std::wstring w = Lower(FromU8(line));
+		while (!w.empty() && (w.back() == L'\r' || w.back() == L' ')) w.pop_back();
+		if (w == key) { changed = true; continue; }
+		out += line + "\n";
+	}
+	if (!changed) return;
+	std::ofstream f(cfg, std::ios::trunc | std::ios::binary);
+	f << out;
+}
+
+// BakkesAllMaps is the old name of DLeveryMaps: the two must not both run.
+static bool RemoveOldPlugin()
+{
+	std::error_code ec;
+	bool found = fs::exists(g_bm / L"plugins" / L"BakkesAllMaps.dll", ec);
+	fs::remove(g_bm / L"plugins" / L"BakkesAllMaps.dll", ec);
+	DisablePlugin(g_bm / L"cfg" / L"plugins.cfg", L"bakkesallmaps");
+	fs::remove_all(g_bm / L"data" / L"BakkesAllMaps", ec);
+	return found && !fs::exists(g_bm / L"plugins" / L"BakkesAllMaps.dll", ec);
+}
+
+static fs::path ProgramDir()
+{
+	PWSTR local = nullptr;
+	fs::path p;
+	if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) {
+		p = fs::path(local) / L"Programs" / L"DLeveryMaps";
+		CoTaskMemFree(local);
+	}
+	return p;
+}
+
+static fs::path SelfPath()
+{
+	wchar_t buf[MAX_PATH * 2];
+	DWORD n = GetModuleFileNameW(nullptr, buf, (DWORD)std::size(buf));
+	return fs::path(std::wstring(buf, n));
+}
+
+static void RegString(HKEY k, const wchar_t* name, const std::wstring& v)
+{
+	RegSetValueExW(k, name, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)((v.size() + 1) * sizeof(wchar_t)));
+}
+
+static void RegDword(HKEY k, const wchar_t* name, DWORD v) { RegSetValueExW(k, name, 0, REG_DWORD, (const BYTE*)&v, sizeof(v)); }
+
+// Keeps a copy of this program and lists DLeveryMaps in Windows' Installed apps (per user, no admin).
+static void RegisterUninstaller()
+{
+	fs::path dir = ProgramDir();
+	if (dir.empty()) return;
+	std::error_code ec;
+	fs::create_directories(dir, ec);
+	fs::path exe = dir / L"DLeveryMaps_Setup.exe", self = SelfPath();
+	if (Lower(fs::absolute(self, ec).wstring()) != Lower(exe.wstring()))
+		if (!CopyFileW(self.c_str(), exe.c_str(), FALSE)) return;
+	HKEY k;
+	if (RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr, 0, KEY_WRITE, nullptr, &k, nullptr) != ERROR_SUCCESS) return;
+	std::wstring q = L"\"" + exe.wstring() + L"\"";
+	RegString(k, L"DisplayName", L"DLeveryMaps (BakkesMod plugin)");
+	RegString(k, L"DisplayVersion", kVersion);
+	RegString(k, L"Publisher", L"WeConnected (www.aidellm.com)");
+	RegString(k, L"DisplayIcon", exe.wstring() + L",0");
+	RegString(k, L"UninstallString", q + L" /uninstall");
+	RegString(k, L"ModifyPath", q);
+	RegString(k, L"InstallLocation", dir.wstring());
+	RegString(k, L"URLInfoAbout", L"https://dleverymaps.aidellm.com");
+	RegString(k, L"HelpLink", L"https://dleverymaps.aidellm.com/#support");
+	RegDword(k, L"NoRepair", 1);
+	uint64_t kb = (fs::file_size(exe, ec) + fs::file_size(g_bm / L"plugins" / L"DLeveryMaps.dll", ec)) / 1024;
+	RegDword(k, L"EstimatedSize", (DWORD)kb);
+	RegCloseKey(k);
+}
+
+// The maps DLeveryMaps (or BakkesAllMaps) installed: the folders its install record lists.
+struct OwnMaps {
+	fs::path mods;
+	std::vector<fs::path> folders;
+	uint64_t bytes = 0;
+};
+
+static OwnMaps FindOwnMaps()
+{
+	OwnMaps r;
+	std::string saved = SettingValue(g_bm / L"data" / L"DLeveryMaps" / L"settings.txt", "install_path");
+	if (saved.empty()) return r;
+	r.mods = fs::path(FromU8(saved)).make_preferred();
+	std::map<std::string, std::string> folderOf; // id -> folder; later rows win
+	for (const wchar_t* name : {L".bakkesallmaps.tsv", L".dleverymaps.tsv"}) {
+		std::istringstream in(ReadAll(r.mods / name));
+		std::string line;
+		while (std::getline(in, line)) {
+			if (!line.empty() && line.back() == '\r') line.pop_back();
+			size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1);
+			if (b == std::string::npos) continue;
+			folderOf[line.substr(0, a)] = line.substr(b + 1);
+		}
+	}
+	std::error_code ec;
+	for (auto& [id, folder] : folderOf) {
+		if (folder.empty() || folder.rfind("=DUP:", 0) == 0 || folder.find_first_of("/\\") != std::string::npos || folder == "..") continue;
+		fs::path dir = r.mods / FromU8(folder);
+		if (!IsDir(dir)) continue;
+		r.folders.push_back(dir);
+		for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
+			if (it->is_regular_file(ec)) r.bytes += it->file_size(ec);
+		ec.clear();
+	}
+	return r;
+}
+
+static std::wstring Size(uint64_t b)
+{
+	wchar_t buf[64];
+	if (b >= (1ull << 30)) swprintf(buf, 64, L"%.1f GB", b / double(1ull << 30));
+	else swprintf(buf, 64, L"%.0f MB", b / double(1ull << 20));
+	return buf;
+}
+
+static void ShowDone()
+{
+	g_done = true;
+	ShowWindow(g_edit, SW_HIDE);
+	ShowWindow(g_browse, SW_HIDE);
+	ShowWindow(g_cancel, SW_HIDE);
+	ShowWindow(g_uninstall, SW_HIDE);
+	SetWindowTextW(g_ok, L"Close");
+	EnableWindow(g_ok, TRUE);
+	SetFocus(g_ok);
+	InvalidateRect(g_wnd, nullptr, TRUE);
+}
+
+static void Uninstall()
+{
+	std::error_code ec;
+	if (!fs::exists(g_bm / L"plugins" / L"DLeveryMaps.dll", ec)) {
+		MessageBoxW(g_wnd, L"DLeveryMaps is not installed in BakkesMod.", kTitle, MB_ICONINFORMATION);
+		return;
+	}
+	SetCursor(LoadCursor(nullptr, IDC_WAIT));
+	OwnMaps own = FindOwnMaps();
+
+	TASKDIALOG_BUTTON buttons[] = {{IDOK, L"Uninstall"}};
+	std::wstring verify = L"Also delete the " + std::to_wstring(own.folders.size()) + L" maps DLeveryMaps downloaded (" +
+	                      Size(own.bytes) + L")";
+	TASKDIALOGCONFIG tc{sizeof(tc)};
+	tc.hwndParent = g_wnd;
+	tc.hInstance = g_inst;
+	tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+	tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+	tc.pszWindowTitle = kTitle;
+	tc.pszMainIcon = TD_WARNING_ICON;
+	tc.pszMainInstruction = L"Uninstall DLeveryMaps?";
+	tc.pszContent = L"Removes the plugin from BakkesMod, its line in plugins.cfg, and its settings, blacklist and map pictures.\n\n"
+	                L"Your maps stay in the mods folder unless you tick the box below.";
+	tc.cButtons = 1;
+	tc.pButtons = buttons;
+	tc.nDefaultButton = IDCANCEL;
+	if (!own.folders.empty()) tc.pszVerificationText = verify.c_str();
+	int button = 0;
+	BOOL deleteMaps = FALSE;
+	if (FAILED(TaskDialogIndirect(&tc, &button, nullptr, &deleteMaps)) || button != IDOK) return;
+
+	while (RocketLeagueRunning()) {
+		if (MessageBoxW(g_wnd, L"Rocket League is running. Close the game, then click Retry.", kTitle,
+		                MB_ICONWARNING | MB_RETRYCANCEL) != IDRETRY) return;
+	}
+	SetCursor(LoadCursor(nullptr, IDC_WAIT));
+
+	fs::path dll = g_bm / L"plugins" / L"DLeveryMaps.dll";
+	fs::remove(dll, ec);
+	if (fs::exists(dll)) { Fail(L"Could not delete " + dll.wstring() + L".\nClose Rocket League and try again."); return; }
+	DisablePlugin(g_bm / L"cfg" / L"plugins.cfg", L"dleverymaps");
+	fs::remove_all(g_bm / L"data" / L"DLeveryMaps", ec);
+	g_oldRemoved = RemoveOldPlugin();
+
+	int deleted = 0, failed = 0;
+	if (deleteMaps) {
+		for (auto& dir : own.folders) {
+			fs::remove_all(dir, ec);
+			if (ec) { ++failed; ec.clear(); }
+			else ++deleted;
+		}
+		fs::remove(own.mods / L".dleverymaps.tsv", ec);
+		fs::remove(own.mods / L".bakkesallmaps.tsv", ec);
+		fs::remove_all(own.mods / L".dleverymaps_tmp", ec);
+		// Duplicates the plugin moved out of the game: <rocketleague>\DLeveryMaps_duplicates
+		for (fs::path p = own.mods; !p.empty() && p != p.root_path(); p = p.parent_path())
+			if (Lower(p.filename().wstring()) == L"cookedpcconsole") {
+				fs::remove_all(p.parent_path().parent_path() / L"DLeveryMaps_duplicates", ec);
+				break;
+			}
+	}
+	g_doneNote = deleteMaps ? std::to_wstring(deleted) + L" maps deleted (" + Size(own.bytes) + L" freed)." +
+	                              (failed ? L" " + std::to_wstring(failed) + L" could not be deleted." : L"")
+	                        : L"Your maps are still in the mods folder.";
+
+	// Leave Installed apps; the kept copy of this program deletes itself once it has closed.
+	RegDeleteKeyW(HKEY_CURRENT_USER, kUninstallKey);
+	fs::path dir = ProgramDir(), self = SelfPath();
+	if (!dir.empty()) {
+		if (Lower(self.parent_path().wstring()) == Lower(dir.wstring())) {
+			std::wstring cmd = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + self.wstring() + L"\" & rmdir \"" +
+			                   dir.wstring() + L"\"";
+			STARTUPINFOW si{sizeof(si)};
+			PROCESS_INFORMATION pi{};
+			std::vector<wchar_t> buf(cmd.begin(), cmd.end());
+			buf.push_back(0);
+			if (CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+				CloseHandle(pi.hThread);
+				CloseHandle(pi.hProcess);
+			}
+		} else {
+			fs::remove_all(dir, ec);
+		}
+	}
+	g_uninstalled = true;
+	ShowDone();
+}
+
 static void Install()
 {
 	fs::path mods = Trimmed(EditText());
@@ -303,14 +541,10 @@ static void Install()
 		return;
 	}
 
+	g_oldRemoved = RemoveOldPlugin();
+	RegisterUninstaller();
 	g_installed = mods;
-	g_done = true;
-	ShowWindow(g_edit, SW_HIDE);
-	ShowWindow(g_browse, SW_HIDE);
-	ShowWindow(g_cancel, SW_HIDE);
-	SetWindowTextW(g_ok, L"Close");
-	SetFocus(g_ok);
-	InvalidateRect(g_wnd, nullptr, TRUE);
+	ShowDone();
 }
 
 static void Browse()
@@ -363,6 +597,7 @@ static void Layout()
 	int by = rc.bottom - S(kFooter) + (S(kFooter) - S(32)) / 2;
 	MoveWindow(g_ok, rc.right - S(kPad) - S(104), by, S(104), S(32), TRUE);
 	MoveWindow(g_cancel, rc.right - S(kPad) - S(104) - S(8) - S(96), by, S(96), S(32), TRUE);
+	MoveWindow(g_uninstall, rc.right - S(kPad) - S(104) - S(8) - S(96) - S(8) - S(96), by, S(96), S(32), TRUE);
 }
 
 static void Text(HDC dc, HFONT f, COLORREF c, RECT r, const std::wstring& s, UINT flags = DT_LEFT | DT_TOP)
@@ -422,6 +657,13 @@ static void Paint(HDC dc)
 
 		Check c = CheckModsFolder(Trimmed(EditText()));
 		Status(dc, x, S(kBoxY + kBoxH + 12), tw, c.level, c.msg);
+	} else if (g_uninstalled) {
+		Text(dc, g_fIconBig, cGreen, {0, S(122), w, S(176)}, L"\uEC61", DT_CENTER | DT_TOP | DT_SINGLELINE);
+		Text(dc, g_fDone, cText, {0, S(184), w, S(212)}, L"DLeveryMaps is uninstalled", DT_CENTER | DT_TOP | DT_SINGLELINE);
+		Text(dc, g_fBody, cGray, {x, S(218), w - x, S(240)}, g_doneNote, DT_CENTER | DT_TOP | DT_SINGLELINE);
+		if (g_oldRemoved)
+			Text(dc, g_fSmall, cGray, {x, S(250), w - x, S(268)}, L"The old BakkesAllMaps plugin was removed too.",
+			     DT_CENTER | DT_TOP | DT_SINGLELINE);
 	} else {
 		Text(dc, g_fIconBig, cGreen, {0, S(122), w, S(176)}, L"\uEC61", DT_CENTER | DT_TOP | DT_SINGLELINE);
 		Text(dc, g_fDone, cText, {0, S(184), w, S(212)},
@@ -431,13 +673,16 @@ static void Paint(HDC dc)
 		Text(dc, g_fSmall, cGray, {x, S(250), w - x, S(268)}, L"Maps go to", DT_CENTER | DT_TOP | DT_SINGLELINE);
 		Text(dc, g_fSmall, cGray, {x, S(268), w - x, S(286)}, g_installed.wstring(),
 		     DT_CENTER | DT_TOP | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+		if (g_oldRemoved)
+			Text(dc, g_fSmall, cGray, {x, S(292), w - x, S(310)}, L"The old BakkesAllMaps plugin was removed (DLeveryMaps replaces it).",
+			     DT_CENTER | DT_TOP | DT_SINGLELINE);
 	}
 
 	// Footer
 	RECT foot = {0, rc.bottom - S(kFooter), w, rc.bottom};
 	Fill(dc, foot, cFooter);
 	Fill(dc, {0, foot.top, w, foot.top + 1}, cLine);
-	Text(dc, g_fSmall, cGray, {x, foot.top, w - x, foot.bottom}, L"Version 1.1  \u00B7  DLeveryMaps.aidellm.com", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+	Text(dc, g_fSmall, cGray, {x, foot.top, w - x, foot.bottom}, L"Version 1.2  \u00B7  DLeveryMaps.aidellm.com", DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 }
 
 static HFONT MakeFont(const wchar_t* face, int pt, int weight = FW_NORMAL)
@@ -461,6 +706,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
 		g_browse = mk(L"BUTTON", L"Browse...", BS_PUSHBUTTON, ID_BROWSE);
 		g_cancel = mk(L"BUTTON", L"Cancel", BS_PUSHBUTTON, IDCANCEL);
 		g_ok = mk(L"BUTTON", g_update ? L"Update" : L"Install", BS_DEFPUSHBUTTON, IDOK);
+		g_uninstall = mk(L"BUTTON", L"Uninstall...", BS_PUSHBUTTON, ID_UNINSTALL);
+		if (!g_update) ShowWindow(g_uninstall, SW_HIDE);
 		SendMessageW(g_edit, EM_SETCUEBANNER, TRUE, (LPARAM)L"D:\\SteamLibrary\\steamapps\\common\\rocketleague\\TAGame\\CookedPCConsole\\mods");
 		SetWindowTextW(g_edit, DetectModsFolder().c_str());
 		if (!IsDir(g_bm)) EnableWindow(g_ok, FALSE);
@@ -475,6 +722,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
 			return 0;
 		case IDCANCEL: DestroyWindow(h); return 0;
 		case ID_BROWSE: Browse(); return 0;
+		case ID_UNINSTALL:
+			if (!g_done) Uninstall();
+			return 0;
 		case ID_EDIT:
 			if (HIWORD(wp) == EN_CHANGE || HIWORD(wp) == EN_SETFOCUS || HIWORD(wp) == EN_KILLFOCUS) {
 				g_editFocus = GetFocus() == g_edit;
@@ -512,9 +762,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp)
 	return DefWindowProcW(h, m, wp, lp);
 }
 
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int show)
 {
 	g_inst = inst;
+	g_startUninstall = cmdLine && (wcsstr(cmdLine, L"/uninstall") || wcsstr(cmdLine, L"-uninstall"));
 	CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 	INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_STANDARD_CLASSES};
 	InitCommonControlsEx(&icc);
@@ -557,6 +808,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show)
 	                         work.top + (work.bottom - work.top - wh) / 2, ww, wh, nullptr, nullptr, inst, nullptr);
 	ShowWindow(h, show);
 	SetFocus(IsWindowEnabled(g_ok) ? g_ok : g_edit);
+	if (g_startUninstall) PostMessageW(h, WM_COMMAND, ID_UNINSTALL, 0);
 
 	MSG msg;
 	while (GetMessageW(&msg, nullptr, 0, 0) > 0) {

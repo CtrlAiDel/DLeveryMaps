@@ -13,7 +13,7 @@
 #include <mutex>
 #include <string>
 
-constexpr auto plugin_version = "1.1.0";
+constexpr auto plugin_version = "1.2.0";
 
 class DLeveryMaps : public BakkesMod::Plugin::BakkesModPlugin, public BakkesMod::Plugin::PluginSettingsWindow
 {
@@ -31,8 +31,12 @@ private:
 	void LoadSettings();
 	void SaveSettings();
 	void RenderMapList(const dlm::Snapshot& s);
+	void RenderLocalList(const dlm::Snapshot& s);
+	void RenderSiteList(const dlm::Snapshot& s);
 	void RenderDeletePopup(const dlm::Snapshot& s);
-	void* ThumbTexture(const dlm::MapEntry& m);
+	void* ThumbTexture(const std::string& key, const dlm::ThumbSource& src);
+	void PlayMap(const dlm::LocalMap& m);
+	void CopyText(const std::string& text, const std::string& what);
 
 	dlm::Manager mgr_;
 	std::filesystem::path settingsFile_;
@@ -40,10 +44,15 @@ private:
 	char filterBuf_[128] = {};
 	int workers_ = 3;
 	bool updateInstalled_ = true;
-	int view_ = 0;              // map list filter, see kViews in DLeveryMaps.cpp
+	int mode_ = 0;              // 0: your maps, 1: all maps on the site
+	int view_ = 0;              // site list filter, see kViews in DLeveryMaps.cpp
 	bool showPictures_ = true;
 	bool blacklistOnDelete_ = true;
-	std::set<int> selected_;    // map ids
+	std::set<int> selected_;    // map ids (site list)
+	std::set<std::string> localSel_; // names under mods (your maps)
+	std::vector<std::pair<dlm::DeleteItem, uint64_t>> pendingDelete_; // what the delete popup shows
+	std::string notice_;
+	double noticeUntil_ = 0;
 	int lastClicked_ = -1;      // row index, for shift-click ranges
 	bool openDeletePopup_ = false;
 
@@ -52,7 +61,7 @@ private:
 		std::shared_ptr<ImageWrapper> img;
 		double lastUsed = 0;
 	};
-	std::map<int, Texture> textures_;
+	std::map<std::string, Texture> textures_;
 	int texturesLoadedThisFrame_ = 0;
 	bool pathConfirmed_ = false; // the user has saved a folder at least once
 

@@ -542,18 +542,18 @@ void ThumbCache::SetFolder(const fs::path& p)
 	folder_ = p;
 }
 
-fs::path ThumbCache::Get(int id, const std::string& imageUrl)
+fs::path ThumbCache::Get(const std::string& key, const ThumbSource& src)
 {
 	std::lock_guard<std::mutex> lk(mtx_);
-	if (folder_.empty() || stop_) return {};
-	fs::path png = folder_ / (std::to_wstring(id) + L".png");
-	auto it = state_.find(id);
+	if (folder_.empty() || stop_ || key.empty()) return {};
+	fs::path png = folder_ / (Widen(key) + L".png");
+	auto it = state_.find(key);
 	if (it != state_.end()) return it->second == St::Ready ? png : fs::path();
 	std::error_code ec;
-	if (fs::exists(png, ec)) { state_[id] = St::Ready; return png; }
-	if (imageUrl.empty()) return {};
-	state_[id] = St::Queued;
-	queue_.emplace_back(id, imageUrl);
+	if (fs::exists(png, ec)) { state_[key] = St::Ready; return png; }
+	if (src.imageUrl.empty() && src.pageId <= 0 && src.localFile.empty()) return {};
+	state_[key] = St::Queued;
+	queue_.emplace_back(key, src);
 	if (threads_.empty())
 		for (int k = 0; k < 2; ++k) threads_.emplace_back([this] { Worker(); });
 	cv_.notify_one();
@@ -564,7 +564,7 @@ void ThumbCache::Worker()
 {
 	HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	for (;;) {
-		std::pair<int, std::string> job;
+		std::pair<std::string, ThumbSource> job;
 		fs::path folder;
 		{
 			std::unique_lock<std::mutex> lk(mtx_);
@@ -576,19 +576,38 @@ void ThumbCache::Worker()
 		}
 		std::error_code ec;
 		fs::create_directories(folder, ec);
-		fs::path dl = folder / (std::to_wstring(job.first) + L".download");
-		fs::path png = folder / (std::to_wstring(job.first) + L".png");
-		// The site resizes pictures for its own pages: 256 px wide is a few KB instead of a full screenshot.
-		const std::string urls[] = {std::string(kSiteRoot) + "/_next/image?url=" + UrlEncode(job.second) + "&w=256&q=75",
-		                            job.second};
+		fs::path dl = folder / (Widen(job.first) + L".download");
+		fs::path png = folder / (Widen(job.first) + L".png");
+		const ThumbSource& src = job.second;
 		bool ok = false;
-		for (auto& u : urls) {
-			HttpResult r;
-			std::string err;
-			if (HttpDownloadFile(u, dl, r, &cancel_, nullptr) && ConvertToPng(dl, png, 256, err)) { ok = true; break; }
-			if (cancel_) break;
+		std::string err;
+		if (!src.localFile.empty()) {
+			ok = ConvertToPng(U8Path(src.localFile), png, 256, err);
+		} else {
+			std::string image = src.imageUrl;
+			if (image.empty() && src.pageId > 0) { // read the picture's address from the map's page
+				HttpResult r;
+				MapEntry m;
+				m.id = src.pageId;
+				std::string html = HttpGetString(std::string(kSiteRoot) + "/maps/" + std::to_string(src.pageId), r, &cancel_);
+				if (r.error.empty()) {
+					ParseMapPage(html, m);
+					image = m.image;
+				}
+			}
+			// The site resizes pictures for its own pages: 256 px wide is a few KB instead of a full screenshot.
+			std::vector<std::string> urls;
+			if (!image.empty()) {
+				urls.push_back(std::string(kSiteRoot) + "/_next/image?url=" + UrlEncode(image) + "&w=256&q=75");
+				urls.push_back(image);
+			}
+			for (auto& u : urls) {
+				HttpResult r;
+				if (HttpDownloadFile(u, dl, r, &cancel_, nullptr) && ConvertToPng(dl, png, 256, err)) { ok = true; break; }
+				if (cancel_) break;
+			}
+			fs::remove(dl, ec);
 		}
-		fs::remove(dl, ec);
 		std::lock_guard<std::mutex> lk(mtx_);
 		state_[job.first] = ok ? St::Ready : St::Failed;
 	}
@@ -690,11 +709,20 @@ void Manager::StartDeleteDuplicates() { Start(Job::DeleteDuplicates); }
 
 void Manager::StartDeleteMaps(const std::vector<int>& ids, bool blacklist)
 {
-	if (busy_ || ids.empty()) return;
-	jobIds_ = ids;
+	std::vector<DeleteItem> items;
+	for (int id : ids) items.push_back({id, "", ""});
+	StartDelete(items, blacklist);
+}
+
+void Manager::StartDelete(const std::vector<DeleteItem>& items, bool blacklist)
+{
+	if (busy_ || items.empty()) return;
+	jobItems_ = items;
 	jobFlag_ = blacklist;
 	Start(Job::DeleteMaps);
 }
+
+void Manager::StartLocalScan() { Start(Job::Local); }
 
 void Manager::StartBlacklist(const std::vector<int>& ids, bool on)
 {
@@ -853,6 +881,8 @@ Snapshot Manager::GetSnapshot()
 	s.fromCache = !scanned_ && !maps_.empty();
 	s.sessionBytes = sessionBytes_;
 	s.blacklisted = blacklist_.size();
+	s.local = local_;
+	s.localScanned = localScanned_;
 	return s;
 }
 
@@ -967,7 +997,7 @@ void Manager::Run(Job job)
 	int moved = 0;
 	try {
 		if (job != Job::Scan) LoadCatalog(); // does nothing once there is a list
-		if (job == Job::DeleteDuplicates || job == Job::DeleteMaps || job == Job::Blacklist) {
+		if (job == Job::DeleteDuplicates || job == Job::DeleteMaps || job == Job::Blacklist || job == Job::Local) {
 			// handled below
 		} else if (job == Job::FixDuplicates) {
 			moved = FixDuplicates();
@@ -979,19 +1009,28 @@ void Manager::Run(Job job)
 	} catch (const std::exception& e) {
 		Log(true, std::string("Unexpected error: ") + e.what());
 	}
-	if (job == Job::DeleteMaps || job == Job::Blacklist) {
+	if (job == Job::DeleteMaps || job == Job::Blacklist || job == Job::Local) {
 		try {
 			if (job == Job::DeleteMaps) DeleteMaps();
-			else ChangeBlacklist();
+			else if (job == Job::Blacklist) ChangeBlacklist();
+			BuildLocal();
+			if (job == Job::Local) {
+				std::lock_guard<std::mutex> lk(mtx_);
+				status_ = std::to_string(local_.size()) + " maps in your mods folder.";
+			}
 		} catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
 		busy_ = false;
 		return;
 	}
 	if (job == Job::DeleteDuplicates) {
-		try { DeleteDuplicates(); } catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
+		try {
+			DeleteDuplicates();
+			BuildLocal();
+		} catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
 		busy_ = false;
 		return;
 	}
+	try { BuildLocal(); } catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
 	if (job == Job::FixDuplicates) {
 		std::string msg = moved ? "Moved " + std::to_string(moved) + " duplicate map folders to " + PathToU8(DuplicatesFolder())
 		                        : "No duplicate package names in the mods folder.";
@@ -1295,36 +1334,47 @@ void Manager::InstallOne(size_t i)
 void Manager::DeleteMaps()
 {
 	fs::path mods = GetModsFolder();
-	std::vector<MapEntry> targets;
+	LoadManifest();
+	std::vector<DeleteItem> targets = jobItems_;
 	{
+		// Fill in what the caller left out: the folder of a map id, the title.
 		std::lock_guard<std::mutex> lk(mtx_);
-		for (int id : jobIds_)
+		for (auto& t : targets) {
 			for (auto& m : maps_)
-				if (m.id == id) targets.push_back(m);
+				if (t.id && m.id == t.id) {
+					if (t.name.empty()) t.name = m.folder;
+					if (t.title.empty()) t.title = m.title;
+				}
+			auto row = manifest_.find(t.id);
+			if (t.id && t.name.empty() && row != manifest_.end() && !IsDupRow(row->second.folder)) t.name = row->second.folder;
+			if (t.title.empty()) t.title = t.name.empty() ? "map " + std::to_string(t.id) : t.name;
+		}
 	}
 	int deleted = 0, failed = 0;
 	uint64_t freed = 0;
-	for (auto& m : targets) {
+	for (auto& t : targets) {
 		if (cancel_) break;
-		SetStatus("Deleting " + m.title + "...");
+		SetStatus("Deleting " + t.title + "...");
 		std::error_code ec;
-		fs::path dir = mods.empty() || m.folder.empty() ? fs::path() : mods / U8Path(m.folder);
-		if (!dir.empty() && fs::exists(dir, ec)) {
-			uint64_t size = FolderSize(dir).value_or(0);
-			fs::remove_all(dir, ec);
+		// Only names directly inside the mods folder.
+		bool safe = !t.name.empty() && t.name.find_first_of("/\\") == std::string::npos && t.name != "." && t.name != "..";
+		fs::path target = mods.empty() || !safe ? fs::path() : mods / U8Path(t.name);
+		if (!target.empty() && fs::exists(target, ec)) {
+			uint64_t size = fs::is_directory(target, ec) ? FolderSize(target).value_or(0) : fs::file_size(target, ec);
+			fs::remove_all(target, ec);
 			if (ec) {
 				++failed;
-				Log(true, "Could not delete \"" + m.folder + "\": " + ec.message() +
+				Log(true, "Could not delete \"" + t.name + "\": " + ec.message() +
 				              " (the game may be using it: leave that map or close Rocket League, then try again)");
 			} else {
 				++deleted;
 				freed += size;
-				Log(false, "Deleted " + m.title);
+				Log(false, "Deleted " + t.title);
 			}
 		}
-		if (jobFlag_) {
+		if (jobFlag_ && t.id > 0) {
 			std::lock_guard<std::mutex> lk(mtx_);
-			blacklist_[m.id] = NoTabs(m.title);
+			blacklist_[t.id] = NoTabs(t.title);
 		}
 	}
 	if (jobFlag_) SaveBlacklist();
@@ -1359,6 +1409,93 @@ void Manager::ChangeBlacklist()
 	                           : "Removed " + std::to_string(changed) + " maps from the blacklist; the next download gets them.";
 	SetStatus(msg);
 	Log(false, msg);
+}
+
+static bool IsPicture(const fs::path& p)
+{
+	std::wstring ext = LowerW(p.extension().wstring());
+	return ext == L".jpg" || ext == L".jpeg" || ext == L".png" || ext == L".bmp";
+}
+
+void Manager::BuildLocal()
+{
+	fs::path mods = GetModsFolder();
+	std::error_code ec;
+	std::vector<LocalMap> out;
+	if (!mods.empty() && fs::is_directory(mods, ec)) {
+		LoadManifest();
+		std::map<int, ManifestRow> manifest;
+		std::map<int, MapEntry> site;
+		std::map<int, std::string> blacklist;
+		{
+			std::lock_guard<std::mutex> lk(mtx_);
+			manifest = manifest_;
+			blacklist = blacklist_;
+			for (auto& m : maps_) site[m.id] = m;
+		}
+		// Which site map is in which folder: the install record first, then the site list.
+		std::map<std::string, int> idOf;
+		for (auto& [id, m] : site) idOf[Lower(m.folder)] = id;
+		for (auto& [id, row] : manifest)
+			if (!IsDupRow(row.folder)) idOf[Lower(row.folder)] = id;
+
+		auto add = [&](LocalMap lm) {
+			auto it = idOf.find(Lower(lm.name));
+			if (it != idOf.end()) {
+				lm.id = it->second;
+				auto sm = site.find(lm.id);
+				if (sm != site.end()) {
+					lm.title = sm->second.title;
+					lm.author = sm->second.author;
+					lm.image = sm->second.image;
+					lm.zipUrl = sm->second.url;
+				}
+				auto row = manifest.find(lm.id);
+				if (lm.zipUrl.empty() && row != manifest.end()) lm.zipUrl = row->second.url;
+				lm.blacklisted = blacklist.count(lm.id) > 0;
+			}
+			if (lm.title.empty()) lm.title = lm.name;
+			out.push_back(std::move(lm));
+		};
+
+		for (auto& d : fs::directory_iterator(mods, ec)) {
+			std::wstring fname = d.path().filename().wstring();
+			if (fname == kTempDir || (!fname.empty() && fname[0] == L'.')) continue;
+			LocalMap lm;
+			lm.name = PathToU8(d.path().filename());
+			if (d.is_regular_file(ec)) { // a map file put straight into mods
+				std::wstring ext = LowerW(d.path().extension().wstring());
+				if (ext != L".udk" && ext != L".upk") continue;
+				lm.mapFile = PathToU8(d.path());
+				lm.bytes = d.file_size(ec);
+				add(std::move(lm));
+				continue;
+			}
+			if (!d.is_directory(ec)) continue;
+			// The map to load: a .udk (workshop maps), else the biggest .upk.
+			fs::path udk, upk, pic;
+			uint64_t upkSize = 0;
+			for (auto it = fs::recursive_directory_iterator(d.path(), ec); !ec && it != fs::recursive_directory_iterator();
+			     it.increment(ec)) {
+				if (!it->is_regular_file(ec)) continue;
+				uint64_t size = it->file_size(ec);
+				lm.bytes += size;
+				std::wstring ext = LowerW(it->path().extension().wstring());
+				if (ext == L".udk" && udk.empty()) udk = it->path();
+				else if (ext == L".upk" && size > upkSize) { upk = it->path(); upkSize = size; }
+				else if (pic.empty() && IsPicture(it->path())) pic = it->path();
+			}
+			ec.clear();
+			if (udk.empty() && upk.empty()) continue; // no map inside
+			lm.mapFile = PathToU8(udk.empty() ? upk : udk);
+			if (!pic.empty()) lm.preview = PathToU8(pic);
+			add(std::move(lm));
+		}
+		std::sort(out.begin(), out.end(), [](const LocalMap& a, const LocalMap& b) { return Lower(a.title) < Lower(b.title); });
+	}
+	std::lock_guard<std::mutex> lk(mtx_);
+	local_ = std::move(out);
+	localScanned_ = true;
 }
 
 fs::path Manager::DuplicatesFolder()
