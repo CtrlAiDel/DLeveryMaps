@@ -118,7 +118,7 @@ the game itself; it lists that map as "Duplicate (skipped)". On load, after each
 
 - The full set is about 18.6 GB of zips (December 2026), more once extracted.
 - Some maps on the site have no download file, and a few links are dead (HTTP 404). The plugin lists both.
-- Installed maps are recorded in `<mods>\.dleverymaps.tsv`. If that file is missing, DLeveryMaps reads `.bakkesallmaps.tsv` from the older BakkesAllMaps plugin, so those maps are not downloaded again.
+- Installed maps are recorded in `<mods>\.dleverymaps.tsv`.
 - Settings: `%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\settings.txt`. The same folder holds `blacklist.txt`,
   the saved map list (`maps.tsv`) and the preview pictures (`pictures\`, a few KB each).
 
