@@ -5,7 +5,7 @@ Upload this whole Website folder to the web root of DLeveryMaps.aidellm.com. ind
 
   index.html, favicon.ico, assets\   the site
   downloads\DLeveryMaps_Setup.exe     installer (plugin embedded)
-  downloads\DLeveryMaps.zip           plugin DLL + INSTALL.txt
+  downloads\DLeveryMaps.zip           plugin DLL only
   downloads\DLeveryMaps.dll           plain plugin
 
 The downloads folder is not in git. Build it with ..\exe\build-downloads.bat (see ..\exe\README.md),
