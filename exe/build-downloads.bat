@@ -2,7 +2,7 @@
 rem Builds the files offered on the website, into ..\Website\downloads:
 rem   DLeveryMaps.dll        the plain plugin (built from this repository)
 rem   DLeveryMaps_Setup.exe  the installer, with that same DLL inside
-rem   DLeveryMaps.zip        the plain plugin (DLL only)
+rem   DLeveryMaps.zip        the plain plugin, as plugins\DLeveryMaps.dll
 rem Needs the Visual Studio 2022 C++ build tools (with CMake) and the BakkesMod SDK.
 setlocal
 set HERE=%~dp0
@@ -29,8 +29,13 @@ set FLAGS=/nologo /std:c++17 /O2 /MD /EHsc /utf-8 /W3 /permissive- /DUNICODE /D_
 rc /nologo /i "%OUT%" /fo "%OBJ%\Setup.res" "%HERE%Setup.rc" || exit /b 1
 cl %FLAGS% "%HERE%Setup.cpp" "%OBJ%\Setup.res" /Fe"%OUT%\DLeveryMaps_Setup.exe" /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib shell32.lib ole32.lib comctl32.lib advapi32.lib || exit /b 1
 
-rem 3. Zip of the plain plugin
-powershell -NoProfile -Command "Compress-Archive -Force -Path '%OUT%\DLeveryMaps.dll' -DestinationPath '%OUT%\DLeveryMaps.zip'" || exit /b 1
+rem 3. Zip of the plain plugin, as plugins\DLeveryMaps.dll (the layout bakkesplugins.com expects)
+set ZIPDIR=%OBJ%\zip
+if exist "%ZIPDIR%" rmdir /s /q "%ZIPDIR%"
+mkdir "%ZIPDIR%\plugins" || exit /b 1
+copy /y "%OUT%\DLeveryMaps.dll" "%ZIPDIR%\plugins\DLeveryMaps.dll" >nul || exit /b 1
+if exist "%OUT%\DLeveryMaps.zip" del /q "%OUT%\DLeveryMaps.zip"
+tar -a -c -f "%OUT%\DLeveryMaps.zip" -C "%ZIPDIR%" plugins || exit /b 1
 
 echo.
 echo Built in %OUT%: DLeveryMaps.dll, DLeveryMaps_Setup.exe, DLeveryMaps.zip

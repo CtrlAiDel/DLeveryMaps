@@ -18,7 +18,7 @@ namespace fs = std::filesystem;
 
 static const wchar_t* kTitle = L"DLeveryMaps Setup";
 enum { ID_EDIT = 100, ID_BROWSE = 101, ID_UNINSTALL = 102 };
-static const wchar_t* kVersion = L"1.4.0";
+static const wchar_t* kVersion = L"1.5.0";
 static const wchar_t* kUninstallKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DLeveryMaps";
 
 static HINSTANCE g_inst;
