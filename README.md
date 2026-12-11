@@ -12,6 +12,10 @@ Website: **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
 
 By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
+[![DLeveryMaps in Rocket League](Website/assets/plugin.png)](https://dleverymaps.aidellm.com)
+
+*DLeveryMaps in game: press **F4**, click **Download all maps**, then double-click a map in **Show your maps** to play it.*
+
 ## Features
 
 - One button, **Download all maps**: reads the whole map list, then downloads and extracts every map, 3 at a time by default (up to 10).
