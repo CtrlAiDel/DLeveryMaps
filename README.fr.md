@@ -1,0 +1,139 @@
+# DLeveryMaps
+
+[English](README.md) · **Français** · [Español](README.es.md)
+
+Un plugin BakkesMod pour Rocket League qui télécharge toutes les maps de
+[bakkesplugins.com/maps](https://bakkesplugins.com/maps) et installe chacune dans son propre
+dossier du dossier `mods` du jeu, là où le Workshop Map Loader les trouve.
+
+Site web : **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
+
+Par **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
+
+> Le plugin est en anglais : les noms des boutons sont donc laissés en anglais ci-dessous.
+
+## Fonctionnalités
+
+- Un seul bouton, **Download all maps** : lit toute la liste des maps, puis télécharge et extrait chaque map, 3 à la fois par défaut (jusqu'à 10).
+- Relancez-le plus tard : les maps que vous avez déjà sont ignorées, et celles modifiées sur le site sont mises à jour.
+- Trouve le dossier `mods` tout seul (réglage du Workshop Map Loader, installation Steam ou Epic), ou vous le choisissez avec **Browse...**.
+- Évite le message « Ambiguous package name » : une map dont le nom de package est déjà utilisé n'est pas installée, et les copies en trop sont sorties du jeu.
+- **Show your maps** : toutes les maps de votre dossier mods avec leur image d'aperçu. **Double-cliquez sur une map pour y jouer en partie libre (freeplay).**
+- Clic droit sur une map pour **partager** son lien avec un ami, la supprimer ou la mettre sur liste noire.
+- **Show all maps on the site** : toutes les maps de bakkesplugins.com avec leur image, leur auteur, leur taille sur le disque et leur état.
+- **Delete selected** supprime les maps dont vous ne voulez pas et les met sur liste noire : elles ne seront plus jamais téléchargées.
+- Vous pouvez continuer à jouer pendant le téléchargement. **Stop** annule proprement.
+
+## Installation
+
+Le plus simple : `DLeveryMaps_Setup.exe`, sur la page des [versions](../../releases) ou sur le site.
+
+À la main :
+
+1. Fermez Rocket League.
+2. Copiez `DLeveryMaps.dll` dans `%APPDATA%\bakkesmod\bakkesmod\plugins`.
+3. Ajoutez cette ligne à `%APPDATA%\bakkesmod\bakkesmod\cfg\plugins.cfg` :
+
+       plugin load dleverymaps
+
+4. Lancez Rocket League avec BakkesMod, appuyez sur **F2** et ouvrez **Plugins > DLeveryMaps**.
+
+`DLeveryMaps.dll` est joint à chaque [version](../../releases). Un installateur est disponible sur
+[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com).
+
+## Utilisation
+
+1. Vérifiez le dossier d'installation, **Install folder** (`...\rocketleague\TAGame\CookedPCConsole\mods`).
+2. Appuyez sur **Download all maps**.
+
+Commandes de la console : `dlm_scan`, `dlm_download_all`, `dlm_fix_duplicates`, `dlm_delete_duplicates`, `dlm_stop`,
+`dlm_delete <id> ...` (supprimer et mettre sur liste noire), `dlm_blacklist <id> ...`, `dlm_unblacklist <id> ...`.
+L'id est le numéro dans l'adresse de la map, `bakkesplugins.com/maps/<id>`.
+
+### Vos maps
+
+**Show your maps** liste toutes les maps de votre dossier mods, même celles que vous avez ajoutées vous-même, avec
+leur image d'aperçu (celle de bakkesplugins.com, ou une image dans le dossier de la map). Pas besoin de scanner le site.
+
+- **Double-cliquez** sur une map pour y jouer en partie libre (commande `load_workshop` de BakkesMod). Quittez d'abord les parties en ligne.
+- Clic pour sélectionner, Ctrl+clic pour en ajouter une, Maj+clic pour une plage.
+- Clic droit : **Play in freeplay** (jouer), **Share: copy the map's link** (copie l'adresse de sa page sur
+  bakkesplugins.com, à envoyer à un ami), **Copy the direct download link** (lien de téléchargement direct),
+  **Open on bakkesplugins.com**, **Open its folder** (ouvrir son dossier), **Delete...** (supprimer), **Blacklist** (liste noire).
+
+Pratique quand une map plante ou ne vous plaît pas : **Delete...** avec **Blacklist them** coché la retire pour de bon.
+
+### Toutes les maps du site
+
+Toutes les maps du site sont listées avec leur image d'aperçu (décochez **Pictures** pour une liste compacte).
+Survolez une image pour l'agrandir. **Search** cherche par nom ou par auteur, et **Show** filtre la liste :
+toutes, installées, non installées, sur liste noire, ou à problème (échec, pas de téléchargement, doublons).
+Après le premier scan, la liste est enregistrée et s'affiche tout de suite la fois suivante ; **Scan site** la met à jour.
+
+### Supprimer et liste noire
+
+Cliquez sur des maps pour les sélectionner (Maj+clic pour une plage, **Select shown** sélectionne tout ce que le filtre affiche), puis :
+
+- **Delete selected...** supprime leurs dossiers du dossier mods. Avec **Blacklist them** coché (par défaut),
+  **Download all maps** ne les télécharge plus jamais.
+- **Blacklist selected** garde les fichiers mais arrête les téléchargements et les mises à jour de ces maps.
+- **Remove from blacklist** permet au prochain téléchargement de les remettre.
+
+Clic droit sur une map pour les mêmes actions, sa page sur bakkesplugins.com ou son dossier. Une map sur laquelle vous
+jouez ne peut pas être supprimée avant de la quitter. La liste noire est dans
+`%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\blacklist.txt` (une ligne `id<TAB>titre` par map).
+
+### Maps en double
+
+Rocket League indexe tous les packages sous `CookedPCConsole`. Deux fichiers portant le même nom font apparaître
+le message « Ambiguous package name » au démarrage, et plusieurs maps du site sont des copies du même fichier.
+DLeveryMaps n'installe jamais une map dont le nom de package est déjà utilisé, par une autre map ou par le jeu
+lui-même ; il l'affiche comme « Duplicate (skipped) ». Au chargement, après chaque téléchargement, ou quand vous
+appuyez sur **Fix duplicates**, il déplace les copies en trop dans `<rocketleague>\DLeveryMaps_duplicates`.
+Il garde d'abord les dossiers que vous avez ajoutés vous-même, puis la mise en ligne la plus ancienne.
+**Delete duplicates...** (ou `dlm_delete_duplicates`) les supprime pour de bon.
+
+### Bon à savoir
+
+- La collection complète pèse environ 18,6 Go de zips (décembre 2026), plus une fois extraite.
+- Certaines maps du site n'ont pas de fichier à télécharger, et quelques liens sont morts (HTTP 404). Le plugin liste les deux.
+- Les maps installées sont notées dans `<mods>\.dleverymaps.tsv`. Si ce fichier manque, DLeveryMaps lit `.bakkesallmaps.tsv` de l'ancien plugin BakkesAllMaps : ces maps ne sont pas retéléchargées.
+- Réglages : `%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\settings.txt`. Le même dossier contient `blacklist.txt`,
+  la liste des maps enregistrée (`maps.tsv`) et les images d'aperçu (`pictures\`, quelques Ko chacune).
+
+## Compiler
+
+Il faut les outils de compilation C++ de Visual Studio 2022, CMake et le SDK BakkesMod. L'installation de BakkesMod
+place le SDK dans `%APPDATA%\bakkesmod\bakkesmod\bakkesmodsdk` ; vous pouvez aussi utiliser un clone de
+[BakkesModSDK](https://github.com/bakkesmodorg/BakkesModSDK). Lancez ces commandes dans une
+**x64 Native Tools Command Prompt for VS 2022** :
+
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=cl
+    cmake --build build
+
+Pour un autre dossier de SDK, ajoutez `-DBAKKESMOD_SDK=<chemin>`. Le résultat est `build\DLeveryMaps.dll`.
+`external/imgui` est le `imgui_bm.zip` du SDK BakkesMod.
+
+## Désinstaller
+
+- **Paramètres > Applications > Applications installées > DLeveryMaps > Désinstaller**, ou lancez `DLeveryMaps_Setup.exe`
+  et cliquez sur **Uninstall...** (ou `DLeveryMaps_Setup.exe /uninstall`). Il retire le plugin, sa ligne dans
+  `plugins.cfg` et ses réglages, et peut aussi supprimer les maps qu'il a téléchargées.
+- À la main : fermez Rocket League, supprimez `plugins\DLeveryMaps.dll`, retirez `plugin load dleverymaps` de
+  `cfg\plugins.cfg`, et supprimez `data\DLeveryMaps`. Vos maps restent dans le dossier mods.
+
+## Organisation du dépôt
+
+| Dossier | Contenu |
+|---|---|
+| `src/`, `CMakeLists.txt`, `external/imgui/` | Le plugin |
+| `exe/` | `DLeveryMaps_Setup.exe`, l'installateur Windows : sources et `build-downloads.bat`. Voir [exe/README.md](exe/README.md) |
+| `Website/` | Le site [DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com). Voir [Website/README.txt](Website/README.txt) |
+
+`exe\build-downloads.bat` compile le plugin, l'installateur et le zip dans `Website\downloads\`.
+Ces fichiers ne sont pas dans git ; ils sont joints à chaque [version](../../releases).
+
+## Licence
+
+MIT. Voir [LICENSE](LICENSE). Dear ImGui (`external/imgui`) est sous licence MIT, par Omar Cornut.
+Les maps sont créées par leurs auteurs et hébergées sur bakkesplugins.com. DLeveryMaps ne fait que les télécharger.

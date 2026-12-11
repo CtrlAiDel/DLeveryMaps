@@ -1,5 +1,7 @@
 # DLeveryMaps
 
+**English** · [Français](README.fr.md) · [Español](README.es.md)
+
 A BakkesMod plugin for Rocket League that downloads every map on
 [bakkesplugins.com/maps](https://bakkesplugins.com/maps) and installs each one in its own
 folder of the game's `mods` folder, where the Workshop Map Loader finds it.
