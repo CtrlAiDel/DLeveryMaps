@@ -119,7 +119,7 @@ después de cada descarga, o al pulsar **Fix duplicates**, mueve las copias sobr
 
 ### Notas
 
-- La colección completa ocupa unos 18,6 GB en zips (diciembre de 2026), más una vez extraída.
+- La colección completa ocupa unos 45 GB de espacio en disco una vez instalada (diciembre de 2026).
 - Algunos mapas del sitio no tienen archivo de descarga, y algunos enlaces están rotos (HTTP 404). El plugin muestra ambos casos.
 - Los mapas instalados se anotan en `<mods>\.dleverymaps.tsv`.
 - Ajustes: `%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\settings.txt`. La misma carpeta contiene `blacklist.txt`,

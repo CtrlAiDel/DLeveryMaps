@@ -116,7 +116,7 @@ the game itself; it lists that map as "Duplicate (skipped)". On load, after each
 
 ### Notes
 
-- The full set is about 18.6 GB of zips (December 2026), more once extracted.
+- The full set takes about 45 GB of disk space once installed (December 2026).
 - Some maps on the site have no download file, and a few links are dead (HTTP 404). The plugin lists both.
 - Installed maps are recorded in `<mods>\.dleverymaps.tsv`.
 - Settings: `%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\settings.txt`. The same folder holds `blacklist.txt`,
