@@ -120,7 +120,7 @@ Il garde d'abord les dossiers que vous avez ajoutés vous-même, puis la mise en
 
 ### Bon à savoir
 
-- La collection complète pèse environ 18,6 Go de zips (décembre 2026), plus une fois extraite.
+- La collection complète prend environ 45 Go d’espace disque une fois installée (décembre 2026).
 - Certaines maps du site n'ont pas de fichier à télécharger, et quelques liens sont morts (HTTP 404). Le plugin liste les deux.
 - Les maps installées sont notées dans `<mods>\.dleverymaps.tsv`.
 - Réglages : `%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\settings.txt`. Le même dossier contient `blacklist.txt`,
