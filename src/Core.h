@@ -1,5 +1,5 @@
 #pragma once
-// DLeveryMaps core: scrape bakkesplugins.com/maps, download every map zip and
+// DLeveryMaps core: read the map list from modifyapp.com, download every map zip and
 // extract each one into its own folder of the Rocket League "mods" folder.
 // No BakkesMod dependency here, so it can be tested from a console program.
 
@@ -19,7 +19,17 @@ namespace dlm {
 
 namespace fs = std::filesystem;
 
-inline const char* kSiteRoot = "https://bakkesplugins.com";
+// The maps moved from bakkesplugins.com to modifyapp.com in December 2026. Only the site's public API
+// is used (scraping its pages is against its terms), at a pace below its limits.
+inline const char* kSiteRoot = "https://modifyapp.com";
+
+// Every map kept its place in the move: modifyapp.com id = bakkesplugins.com id + 99999. The plugin goes on using
+// the bakkesplugins.com numbers, so install records, blacklists and pictures from older versions stay valid.
+constexpr int kSiteIdOffset = 99999;
+inline int SiteId(int id) { return id + kSiteIdOffset; }
+// Accepts either number.
+inline int MapId(int anyId) { return anyId > kSiteIdOffset ? anyId - kSiteIdOffset : anyId; }
+std::string MapPageUrl(int id);
 
 enum class MapState {
 	Pending,      // known, not downloaded yet
@@ -37,9 +47,13 @@ enum class MapState {
 const char* StateName(MapState s);
 
 struct MapEntry {
-	int id = 0;
+	int id = 0;          // see kSiteIdOffset
 	std::string title;   // UTF-8
-	std::string url;     // zip url, empty if the site has none
+	std::string url;     // zip url, empty if the site has none or it was not read yet (see detailed)
+	std::string publicId; // the site's short id, used to read the map's details
+	std::string updated;  // when the site last changed the map (ISO 8601, UTC)
+	std::string released; // when the file behind url was published
+	bool detailed = false; // url and released are known
 	std::string folder;  // folder name under mods (UTF-8)
 	std::string image;   // preview picture url, empty if none
 	std::string author;
@@ -60,7 +74,7 @@ struct LocalMap {
 	std::string mapFile;  // full path (UTF-8) of the .udk/.upk to load
 	std::string fileName; // just the file name of mapFile, e.g. LethMinigolf3Final.upk
 	std::string preview;  // full path (UTF-8) of a picture inside the folder, if any
-	int id = 0;           // bakkesplugins.com map id, 0 when unknown
+	int id = 0;           // map id (see kSiteIdOffset), 0 when unknown
 	uint64_t bytes = 0;
 	bool blacklisted = false;
 };
@@ -77,6 +91,7 @@ struct HttpResult {
 	int status = 0;
 	std::string error;
 	bool cancelled = false;
+	int retryAfter = 0; // seconds the site asked to wait (HTTP 429 or 503)
 };
 using ProgressFn = std::function<void(uint64_t done, uint64_t total)>;
 std::string HttpGetString(const std::string& url, HttpResult& r, const std::atomic<bool>* cancel);
@@ -84,12 +99,10 @@ bool HttpDownloadFile(const std::string& url, const fs::path& dest, HttpResult& 
                       const std::atomic<bool>* cancel, const ProgressFn& progress);
 
 // ---- Parsing ----
-std::vector<int> ParseMapIds(const std::string& html);
-// Map cards of a list page: id, title, author and preview picture.
-std::vector<MapEntry> ParseListCards(const std::string& html);
-int ParsePageCount(const std::string& html);
-bool ParseMapPage(const std::string& html, MapEntry& out);
-std::string HtmlDecode(const std::string& s);
+// One page of the map list (JSON): appends its maps, and sets how many there are in all. False when unreadable.
+bool ParseMapList(const std::string& json, std::vector<MapEntry>& out, int& total);
+// The details of one map (JSON): fills in its download link.
+bool ParseMapDetails(const std::string& json, MapEntry& out);
 std::string SanitizeFolderName(const std::string& utf8);
 
 // ---- Files ----
@@ -102,17 +115,15 @@ bool ExtractZip(const fs::path& zip, const fs::path& destDir, std::string& err);
 bool ConvertToPng(const fs::path& in, const fs::path& out, unsigned maxWidth, std::string& err);
 
 // ---- Preview pictures ----
-// Title and creator of a site map, read from its page.
+// Title and creator of a site map.
 struct PageInfo {
 	std::string title, author;
 };
 
-// Where a preview comes from: a picture url, a map page to read it from, or a file on disk.
+// Where a preview comes from: a picture url, or a file on disk.
 struct ThumbSource {
 	std::string imageUrl;
-	int pageId = 0;
 	std::string localFile; // UTF-8
-	bool infoOnly = false; // only read the page for PageInfo
 };
 
 // Makes small previews of the maps in the background, into <folder>\<key>.png.
@@ -123,8 +134,8 @@ public:
 	// The PNG when it is on disk; otherwise queues it (newest request first) and returns empty.
 	// key: letters, digits, '_' and '-' only.
 	fs::path Get(const std::string& key, const ThumbSource& src);
-	// Title and creator of map <id>: true when known; otherwise reads its page in the background (if ask).
-	bool Info(int id, PageInfo& out, bool ask = true);
+	// Title and creator of map <id>, when an older version of the plugin saved them.
+	bool Info(int id, PageInfo& out);
 
 private:
 	void Worker();
@@ -134,10 +145,8 @@ private:
 	fs::path folder_;
 	std::map<std::string, St> state_;
 	std::vector<std::pair<std::string, ThumbSource>> queue_; // back = next
-	std::map<int, PageInfo> info_;   // saved in <folder>\info.tsv
-	std::set<int> infoAsked_;
+	std::map<int, PageInfo> info_;   // from <folder>\info.tsv
 	void StartThreads();
-	void SaveInfo(int id, const PageInfo& pi); // mtx_ held
 	std::vector<std::thread> threads_;
 	bool stop_ = false;
 	std::atomic<bool> cancel_{false};
@@ -222,6 +231,15 @@ private:
 	// lower-case package file name -> folder name (UTF-8) for everything in the mods folder
 	std::map<std::wstring, std::string> IndexPackages();
 	bool Scan();
+	// Names, creators and pictures of the player's maps come from the site's list: reads it once when there is
+	// none yet, or only one saved from bakkesplugins.com.
+	void RefreshOldList();
+	// GET on the site, with retries; waits when the site asks to.
+	std::string SiteGet(const std::string& url, HttpResult& r);
+	// Reads a map's download link. False (and r.error) when the site did not answer.
+	bool ReadDetails(MapEntry& m, HttpResult& r);
+	// True when the site's file is the one this record was made from.
+	static bool SameFile(const std::string& recordedUrl, const MapEntry& m);
 	void Download();
 	void InstallOne(size_t index);
 	void RefreshStates();
@@ -241,6 +259,7 @@ private:
 	std::string status_ = "Idle";
 	fs::path mods_;
 	bool scanned_ = false;
+	bool autoScanned_ = false; // see RefreshOldList
 	uint64_t sessionBytes_ = 0;
 
 	std::thread thread_;

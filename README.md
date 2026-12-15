@@ -3,10 +3,10 @@
 **English** · [Français](README.fr.md) · [Español](README.es.md)
 
 A BakkesMod plugin for Rocket League that downloads every map on
-[bakkesplugins.com/maps](https://bakkesplugins.com/maps) and installs each one in its own
+[modifyapp.com](https://modifyapp.com/rocket-league/maps) and installs each one in its own
 folder of the game's `mods` folder, where the Workshop Map Loader finds it.
 
-**Install it from bakkesplugins.com: [bakkesplugins.com/plugin/933](https://bakkesplugins.com/plugin/933)** (plugin ID `933`)
+**Install it from modifyapp.com: [modifyapp.com/rocket-league/plugins/933](https://modifyapp.com/rocket-league/plugins/933)** (plugin ID `933`)
 
 Website: **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
 
@@ -27,16 +27,16 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 - Click a map's link to copy it for a friend (a bubble confirms it). A **Creator** column shows who made each map.
 - **Favorites**: click the star next to a map (or right-click it) and find it in the **Favorites** tab.
 - Right-click a map to share it, or **Delete & blacklist** it in one click when it crashes or you don't like it.
-- **Show all maps on the site**: every map on bakkesplugins.com with its picture, author, size on disk and status.
+- **Show all maps on the site**: every map on modifyapp.com with its picture, author, size on disk and status.
 - **Delete selected** removes the maps you don't want and blacklists them, so they are never downloaded again.
 - You can keep playing while it downloads. **Stop** cancels cleanly.
 
 ## Install
 
-### Recommended: from bakkesplugins.com
+### Recommended: from modifyapp.com
 
 1. Start **BakkesMod** (and Rocket League, if you like).
-2. Open the [DLeveryMaps page on bakkesplugins.com](https://bakkesplugins.com/plugin/933) and click **Install**. If your browser asks to open BakkesMod, allow it.
+2. Open the [DLeveryMaps page on modifyapp.com](https://modifyapp.com/rocket-league/plugins/933) and click **Install**. If your browser asks to open BakkesMod, allow it.
 3. Or, in game: press **F2**, go to **Plugins > Plugin Manager**, enter the plugin ID `933` and click **Install**.
 4. Press **F4** (or **F2** > **Plugins > DLeveryMaps**) and click **Download all maps**.
 
@@ -56,7 +56,7 @@ By hand:
 
 `DLeveryMaps.dll` is attached to each [release](../../releases).
 
-Optional: if you can't use bakkesplugins.com, `DLeveryMaps_Setup.exe` (on the [releases](../../releases) page)
+Optional: if you can't use modifyapp.com, `DLeveryMaps_Setup.exe` (on the [releases](../../releases) page)
 copies the plugin into BakkesMod and turns it on for you.
 
 ## Use
@@ -66,22 +66,23 @@ copies the plugin into BakkesMod and turns it on for you.
 
 Console commands: `dlm_scan`, `dlm_download_all`, `dlm_fix_duplicates`, `dlm_delete_duplicates`, `dlm_stop`,
 `dlm_delete <id> ...` (delete and blacklist), `dlm_blacklist <id> ...`, `dlm_unblacklist <id> ...`. The id is the number in
-the map's address, `bakkesplugins.com/maps/<id>`.
+the link you get from a map's right-click menu (**Share: copy the map's link**): `modifyapp.com/rocket-league/maps/<id>`.
+The older bakkesplugins.com numbers work too.
 
 ### Your maps
 
 **Show your maps** lists every map in your mods folder, even ones you added yourself, with its preview picture
-(from bakkesplugins.com, or a picture inside the map's folder). It works without scanning the site.
+(from modifyapp.com, or a picture inside the map's folder). The first time, it reads the site's map list, which takes a few seconds.
 
 - **Double-click** a map to play it in freeplay (BakkesMod's `load_workshop`). Leave online matches first.
 - Columns: picture, **Map** (with its size), **Map file** (the real `.upk`/`.udk` name, e.g. `LethMinigolf3Final.upk`),
   **Creator**, and **Link**. The map file name is often easier to find with **Search** than the site title; click it to copy it. Click the link to copy it: a small bubble
-  says "Link copied!", ready to paste to a friend. Creators come from bakkesplugins.com (read in the background and kept).
+  says "Link copied!", ready to paste to a friend. Creators come from modifyapp.com (read with the map list and kept).
 - Click the **star** to add a map to your favorites. The **Favorites** tab lists only those maps
   (saved in `data\DLeveryMaps\favorites.txt`).
 - Click to select, Ctrl-click to add one, Shift-click for a range. **Add to favorites** works on the selection too.
 - Right-click: **Play in freeplay**, **Add to favorites**, **Share: copy the map's link**, **Copy the direct download link**,
-  **Open on bakkesplugins.com**, **Open its folder**, **Delete & blacklist**, **Delete...**, **Blacklist**.
+  **Open on modifyapp.com**, **Open its folder**, **Delete & blacklist**, **Delete...**, **Blacklist**.
 
 When a map crashes or you don't like it: right-click it > **Delete & blacklist**. It is deleted at once and never downloaded again.
 
@@ -101,7 +102,7 @@ Click maps to select them (Shift-click selects a range, **Select shown** selects
 - **Blacklist selected** keeps the files but stops downloads and updates of those maps.
 - **Remove from blacklist** lets the next download bring them back.
 
-Right-click a map for the same actions, its page on bakkesplugins.com, or its folder. A map you are playing on
+Right-click a map for the same actions, its page on modifyapp.com, or its folder. A map you are playing on
 cannot be deleted until you leave it. The blacklist is `%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\blacklist.txt`
 (one `id<TAB>title` per line).
 
@@ -116,6 +117,8 @@ the game itself; it lists that map as "Duplicate (skipped)". On load, after each
 
 ### Notes
 
+- bakkesplugins.com moved to [modifyapp.com](https://modifyapp.com) in December 2026. Version 1.7.0 or later is needed to read the new site. Maps installed before the move are recognized and not downloaded again, and your favorites and blacklist are kept.
+- DLeveryMaps uses the site's public API, makes fewer than 60 requests a minute and waits when the site asks it to.
 - The full set takes about 45 GB of disk space once installed (December 2026).
 - Some maps on the site have no download file, and a few links are dead (HTTP 404). The plugin lists both.
 - Installed maps are recorded in `<mods>\.dleverymaps.tsv`.
@@ -137,7 +140,7 @@ To use another SDK folder, add `-DBAKKESMOD_SDK=<path>`. The output is `build\DL
 
 ## Uninstall
 
-- From bakkesplugins.com: press **F2**, go to **Plugins > Plugin Manager** and uninstall DLeveryMaps. Your maps stay in the mods folder.
+- From modifyapp.com: press **F2**, go to **Plugins > Plugin Manager** and uninstall DLeveryMaps. Your maps stay in the mods folder.
 - Installed with the optional setup: **Settings > Apps > Installed apps > DLeveryMaps > Uninstall**, or run `DLeveryMaps_Setup.exe` and click **Uninstall...**
   (or `DLeveryMaps_Setup.exe /uninstall`). It removes the plugin, its `plugins.cfg` line and its settings, and can
   also delete the maps it downloaded.
@@ -158,4 +161,4 @@ Those built files are not in git; they are attached to each [release](../../rele
 ## License
 
 MIT. See [LICENSE](LICENSE). Dear ImGui (`external/imgui`) is MIT-licensed by Omar Cornut.
-Maps are made by their authors and hosted on bakkesplugins.com. DLeveryMaps only downloads them.
+Maps are made by their authors and hosted on modifyapp.com. DLeveryMaps only downloads them.

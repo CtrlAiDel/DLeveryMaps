@@ -89,34 +89,6 @@ static void AppendUtf8(std::string& out, unsigned long cp)
 	else { out += (char)(0xF0 | (cp >> 18)); out += (char)(0x80 | ((cp >> 12) & 0x3F)); out += (char)(0x80 | ((cp >> 6) & 0x3F)); out += (char)(0x80 | (cp & 0x3F)); }
 }
 
-std::string HtmlDecode(const std::string& s)
-{
-	std::string out;
-	out.reserve(s.size());
-	for (size_t i = 0; i < s.size(); ++i) {
-		if (s[i] != '&') { out += s[i]; continue; }
-		size_t semi = s.find(';', i);
-		if (semi == std::string::npos || semi - i > 10) { out += s[i]; continue; }
-		std::string ent = s.substr(i + 1, semi - i - 1);
-		if (ent == "amp") out += '&';
-		else if (ent == "lt") out += '<';
-		else if (ent == "gt") out += '>';
-		else if (ent == "quot") out += '"';
-		else if (ent == "apos") out += '\'';
-		else if (ent == "nbsp") out += ' ';
-		else if (!ent.empty() && ent[0] == '#') {
-			unsigned long cp = 0;
-			try {
-				cp = (ent.size() > 1 && (ent[1] == 'x' || ent[1] == 'X')) ? std::stoul(ent.substr(2), nullptr, 16)
-				                                                          : std::stoul(ent.substr(1));
-			} catch (...) { out += s.substr(i, semi - i + 1); i = semi; continue; }
-			AppendUtf8(out, cp);
-		} else { out += s.substr(i, semi - i + 1); }
-		i = semi;
-	}
-	return out;
-}
-
 std::string SanitizeFolderName(const std::string& in)
 {
 	std::string s;
@@ -156,6 +128,37 @@ std::string WinErr(const char* what)
 	return std::string(what) + " failed (error " + std::to_string(GetLastError()) + ")";
 }
 
+// One turn at a time for requests to the site itself (its file CDN is another host): about 55 a minute,
+// and none at all while the site asked us to wait.
+using Clock = std::chrono::steady_clock;
+std::mutex g_turnMtx;
+Clock::time_point g_nextTurn, g_pausedUntil;
+
+bool IsSite(const std::string& url) { return url.rfind(std::string(kSiteRoot) + "/", 0) == 0; }
+
+bool WaitTurn(const std::string& url, HttpResult& r, const std::atomic<bool>* cancel)
+{
+	if (!IsSite(url)) return true;
+	for (;;) {
+		if (cancel && *cancel) { r.cancelled = true; r.error = "Cancelled"; return false; }
+		{
+			std::lock_guard<std::mutex> lk(g_turnMtx);
+			auto now = Clock::now();
+			if (now >= g_nextTurn && now >= g_pausedUntil) {
+				g_nextTurn = now + std::chrono::milliseconds(1100);
+				return true;
+			}
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(50));
+	}
+}
+
+void PauseSite(int seconds)
+{
+	std::lock_guard<std::mutex> lk(g_turnMtx);
+	g_pausedUntil = std::max(g_pausedUntil, Clock::now() + std::chrono::seconds(seconds));
+}
+
 // Opens a GET request and reads the status. Body still to be read by the caller.
 bool OpenGet(const std::string& url, HttpResult& r, Handle& ses, Handle& con, Handle& req)
 {
@@ -171,7 +174,7 @@ bool OpenGet(const std::string& url, HttpResult& r, Handle& ses, Handle& con, Ha
 	std::wstring path(uc.lpszUrlPath, uc.dwUrlPathLength + uc.dwExtraInfoLength);
 	if (path.empty()) path = L"/";
 
-	ses.h = WinHttpOpen(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) DLeveryMaps/1.0",
+	ses.h = WinHttpOpen(L"DLeveryMaps/1.7",
 	                    WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
 	if (!ses.h) { r.error = WinErr("WinHttpOpen"); return false; }
 	WinHttpSetTimeouts(ses.h, 15000, 15000, 30000, 60000);
@@ -195,6 +198,16 @@ bool OpenGet(const std::string& url, HttpResult& r, Handle& ses, Handle& con, Ha
 	WinHttpQueryHeaders(req.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
 	                    &code, &size, WINHTTP_NO_HEADER_INDEX);
 	r.status = (int)code;
+	if (code == 429 || code == 503) {
+		wchar_t buf[64];
+		DWORD len = sizeof(buf);
+		int secs = 0;
+		if (WinHttpQueryHeaders(req.h, WINHTTP_QUERY_RETRY_AFTER, WINHTTP_HEADER_NAME_BY_INDEX, buf, &len,
+		                        WINHTTP_NO_HEADER_INDEX))
+			secs = _wtoi(buf); // 0 when it is a date
+		r.retryAfter = secs > 0 ? secs : 60;
+		if (IsSite(url)) PauseSite(r.retryAfter);
+	}
 	if (code != 200) { r.error = "HTTP " + std::to_string(code); return false; }
 	return true;
 }
@@ -226,6 +239,7 @@ bool ReadBody(HINTERNET req, HttpResult& r, const std::atomic<bool>* cancel,
 
 std::string HttpGetString(const std::string& url, HttpResult& r, const std::atomic<bool>* cancel)
 {
+	if (!WaitTurn(url, r, cancel)) return {};
 	Handle ses, con, req;
 	if (!OpenGet(url, r, ses, con, req)) return {};
 	std::string body;
@@ -236,6 +250,7 @@ std::string HttpGetString(const std::string& url, HttpResult& r, const std::atom
 bool HttpDownloadFile(const std::string& url, const fs::path& dest, HttpResult& r, const std::atomic<bool>* cancel,
                       const ProgressFn& progress)
 {
+	if (!WaitTurn(url, r, cancel)) return false;
 	Handle ses, con, req;
 	if (!OpenGet(url, r, ses, con, req)) return false;
 	uint64_t total = ContentLength(req.h), done = 0;
@@ -265,96 +280,183 @@ bool HttpDownloadFile(const std::string& url, const fs::path& dest, HttpResult& 
 
 // ---------------------------------------------------------------- parsing
 
-std::vector<int> ParseMapIds(const std::string& html)
-{
-	std::vector<int> ids;
-	std::set<int> seen;
-	const std::string key = "href=\"/maps/";
-	for (size_t p = html.find(key); p != std::string::npos; p = html.find(key, p + 1)) {
-		size_t a = p + key.size(), b = a;
-		while (b < html.size() && std::isdigit((unsigned char)html[b])) ++b;
-		if (b == a || b >= html.size() || html[b] != '"') continue;
-		int id = std::atoi(html.substr(a, b - a).c_str());
-		if (seen.insert(id).second) ids.push_back(id);
+namespace {
+// Just enough JSON to read the site's API.
+struct Json {
+	enum Type { Null, Bool, Number, String, Array, Object } type = Null;
+	double number = 0;               // also 1 or 0 for Bool
+	std::string text;
+	std::vector<std::string> keys;   // Object: names of items
+	std::vector<Json> items;         // Array and Object
+
+	const Json& operator[](const char* key) const
+	{
+		static const Json none;
+		for (size_t i = 0; i < keys.size(); ++i)
+			if (keys[i] == key) return items[i];
+		return none;
 	}
-	return ids;
-}
+};
 
-static std::string Between(const std::string& s, size_t from, const std::string& open, const std::string& close,
-                           size_t limit = std::string::npos)
-{
-	size_t a = s.find(open, from);
-	if (a == std::string::npos || a >= limit) return {};
-	a += open.size();
-	size_t b = s.find(close, a);
-	if (b == std::string::npos || b > limit) return {};
-	return s.substr(a, b - a);
-}
+class JsonReader {
+public:
+	explicit JsonReader(const std::string& s) : p_(s.data()), end_(s.data() + s.size()) {}
+	bool Read(Json& out)
+	{
+		if (!Value(out, 0)) return false;
+		Space();
+		return p_ == end_;
+	}
 
-std::vector<MapEntry> ParseListCards(const std::string& html)
-{
-	std::vector<MapEntry> cards;
-	const std::string key = "<a href=\"/maps/";
-	for (size_t p = html.find(key); p != std::string::npos;) {
-		size_t a = p + key.size(), b = a;
-		while (b < html.size() && std::isdigit((unsigned char)html[b])) ++b;
-		size_t next = html.find(key, b);
-		if (b > a && b < html.size() && html[b] == '"') {
-			MapEntry m;
-			m.id = std::atoi(html.substr(a, b - a).c_str());
-			std::string img = Between(html, b, "src=\"https://cdn.bakkesplugins.com/uploads/", "\"", next);
-			if (!img.empty()) m.image = "https://cdn.bakkesplugins.com/uploads/" + HtmlDecode(img);
-			size_t h2 = html.find("<h2", b);
-			if (h2 != std::string::npos && h2 < next) m.title = Trim(HtmlDecode(Between(html, h2, ">", "</h2>", next)));
-			size_t au = html.find("<span class=\"truncate", b);
-			if (au != std::string::npos && au < next) m.author = Trim(HtmlDecode(Between(html, au, "title=\"", "\"", next)));
-			cards.push_back(m);
+private:
+	const char *p_, *end_;
+
+	void Space() { while (p_ < end_ && (*p_ == ' ' || *p_ == '\t' || *p_ == '\r' || *p_ == '\n')) ++p_; }
+	bool Take(char c)
+	{
+		Space();
+		if (p_ >= end_ || *p_ != c) return false;
+		++p_;
+		return true;
+	}
+	bool Word(const char* w)
+	{
+		size_t n = std::strlen(w);
+		if ((size_t)(end_ - p_) < n || std::memcmp(p_, w, n) != 0) return false;
+		p_ += n;
+		return true;
+	}
+	bool Hex4(unsigned long& v)
+	{
+		if (end_ - p_ < 4) return false;
+		v = 0;
+		for (int i = 0; i < 4; ++i, ++p_) {
+			if (!std::isxdigit((unsigned char)*p_)) return false;
+			v = v * 16 + (std::isdigit((unsigned char)*p_) ? *p_ - '0' : (*p_ | 32) - 'a' + 10);
 		}
-		p = next;
+		return true;
 	}
-	return cards;
+	bool Str(std::string& out)
+	{
+		if (!Take('"')) return false;
+		while (p_ < end_) {
+			char c = *p_++;
+			if (c == '"') return true;
+			if (c != '\\') { out += c; continue; }
+			if (p_ >= end_) return false;
+			switch (c = *p_++) {
+			case 'n': out += '\n'; break;
+			case 't': out += '\t'; break;
+			case 'r': out += '\r'; break;
+			case 'b': out += '\b'; break;
+			case 'f': out += '\f'; break;
+			case 'u': {
+				unsigned long cp, lo;
+				if (!Hex4(cp)) return false;
+				if (cp >= 0xD800 && cp < 0xDC00 && end_ - p_ >= 6 && p_[0] == '\\' && p_[1] == 'u') {
+					p_ += 2;
+					if (!Hex4(lo)) return false;
+					cp = lo >= 0xDC00 && lo < 0xE000 ? 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00) : 0xFFFD;
+				}
+				if (cp >= 0xD800 && cp < 0xE000) cp = 0xFFFD;
+				AppendUtf8(out, cp);
+				break;
+			}
+			default: out += c; // quote, backslash, slash
+			}
+		}
+		return false;
+	}
+	bool Value(Json& v, int depth)
+	{
+		if (depth > 64) return false;
+		Space();
+		if (p_ >= end_) return false;
+		if (*p_ == '"') { v.type = Json::String; return Str(v.text); }
+		if (*p_ == '{' || *p_ == '[') {
+			const bool object = *p_++ == '{';
+			const char close = object ? '}' : ']';
+			v.type = object ? Json::Object : Json::Array;
+			if (Take(close)) return true;
+			do {
+				if (object) {
+					v.keys.emplace_back();
+					if (!Str(v.keys.back()) || !Take(':')) return false;
+				}
+				v.items.emplace_back();
+				if (!Value(v.items.back(), depth + 1)) return false;
+			} while (Take(','));
+			return Take(close);
+		}
+		if (Word("null")) return true;
+		if (Word("true")) { v.type = Json::Bool; v.number = 1; return true; }
+		if (Word("false")) { v.type = Json::Bool; return true; }
+		const char* a = p_;
+		while (p_ < end_ && std::strchr("+-.eE0123456789", *p_) && *p_) ++p_;
+		if (p_ == a) return false;
+		v.type = Json::Number;
+		v.number = std::strtod(std::string(a, p_).c_str(), nullptr);
+		return true;
+	}
+};
+} // namespace
+
+std::string MapPageUrl(int id)
+{
+	return std::string(kSiteRoot) + "/rocket-league/maps/" + std::to_string(SiteId(id)); // redirects to the full address
 }
 
-int ParsePageCount(const std::string& html)
+bool ParseMapList(const std::string& json, std::vector<MapEntry>& out, int& total)
 {
-	std::string s = html;
-	for (size_t p; (p = s.find("<!-- -->")) != std::string::npos;) s.erase(p, 8);
-	size_t p = s.find("Page 1 of ");
-	if (p == std::string::npos) return 0;
-	return std::atoi(s.c_str() + p + 10);
+	Json doc;
+	if (!JsonReader(json).Read(doc) || doc["items"].type != Json::Array || doc["total"].type != Json::Number) return false;
+	total = (int)doc["total"].number;
+	for (auto& it : doc["items"].items) {
+		int site = (int)it["id"].number;
+		if (site <= kSiteIdOffset || it["contentType"].text != "map") continue;
+		MapEntry m;
+		m.id = MapId(site);
+		m.publicId = it["publicId"].text;
+		for (char c : m.publicId)
+			if (!std::isalnum((unsigned char)c)) { m.publicId.clear(); break; } // it goes into an address
+		if (m.publicId.empty()) continue;
+		m.title = Trim(it["name"].text);
+		if (m.title.empty()) m.title = "Map " + std::to_string(m.id);
+		m.author = Trim(it["creditName"].text);
+		if (m.author.empty()) m.author = Trim(it["owner"]["name"].text);
+		if (it["bannerUrl"].text.rfind("https://", 0) == 0) m.image = it["bannerUrl"].text;
+		m.updated = it["updatedAt"].text;
+		out.push_back(std::move(m));
+	}
+	return true;
 }
 
-bool ParseMapPage(const std::string& html, MapEntry& out)
+bool ParseMapDetails(const std::string& json, MapEntry& out)
 {
-	size_t t = html.find("<title>");
-	if (t != std::string::npos) {
-		size_t e = html.find("</title>", t);
-		std::string title = HtmlDecode(html.substr(t + 7, e == std::string::npos ? 0 : e - t - 7));
-		const std::string suffix = " - BakkesPlugins";
-		if (title.size() > suffix.size() && title.compare(title.size() - suffix.size(), suffix.size(), suffix) == 0)
-			title.resize(title.size() - suffix.size());
-		out.title = Trim(title);
-	}
-	if (out.title.empty()) out.title = "Map " + std::to_string(out.id);
-	std::string img = HtmlDecode(Between(html, 0, "property=\"og:image\" content=\"", "\""));
-	if (img.rfind("https://", 0) == 0) out.image = img;
-	out.author = Trim(HtmlDecode(Between(html, 0, "property=\"article:author\" content=\"", "\"")));
-
-	// Download button: first CDN upload link that is an archive (not a preview image).
+	Json doc;
+	if (!JsonReader(json).Read(doc) || doc["releases"].type != Json::Array) return false;
 	out.url.clear();
-	const std::string key = "href=\"https://cdn.bakkesplugins.com/uploads/";
-	for (size_t p = html.find(key); p != std::string::npos; p = html.find(key, p + 1)) {
-		size_t a = p + 6, e = html.find('"', a);
-		if (e == std::string::npos) break;
-		std::string url = HtmlDecode(html.substr(a, e - a));
-		std::string low = Lower(url);
-		auto ends = [&](const char* ext) {
-			size_t n = std::strlen(ext);
-			return low.size() > n && low.compare(low.size() - n, n, ext) == 0;
-		};
-		if (ends(".zip") || ends(".rar") || ends(".7z")) { out.url = url; break; }
+	out.released.clear();
+	// The archive of the newest release that has one.
+	for (auto& rel : doc["releases"].items) {
+		const std::string& date = rel["submittedAt"].text;
+		if (!out.url.empty() && date <= out.released) continue;
+		for (auto& f : rel["files"].items) {
+			std::string low = Lower(f["fileName"].text);
+			auto ends = [&](const char* ext) {
+				size_t n = std::strlen(ext);
+				return low.size() > n && low.compare(low.size() - n, n, ext) == 0;
+			};
+			std::string url = f["downloadUrl"].text;
+			if (!url.empty() && url[0] == '/') url = kSiteRoot + url;
+			if (!(ends(".zip") || ends(".rar") || ends(".7z")) || url.rfind("https://", 0) != 0) continue;
+			out.url = url;
+			out.released = date;
+			break;
+		}
 	}
-	return !out.title.empty();
+	out.detailed = true;
+	return true;
 }
 
 // ---------------------------------------------------------------- files
@@ -514,17 +616,6 @@ bool ConvertToPng(const fs::path& in, const fs::path& out, unsigned maxWidth, st
 	return true;
 }
 
-static std::string UrlEncode(const std::string& s)
-{
-	std::string out;
-	char buf[4];
-	for (unsigned char c : s) {
-		if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out += (char)c;
-		else { snprintf(buf, sizeof(buf), "%%%02X", c); out += buf; }
-	}
-	return out;
-}
-
 ThumbCache::~ThumbCache()
 {
 	{
@@ -553,20 +644,6 @@ void ThumbCache::SetFolder(const fs::path& p)
 	}
 }
 
-void ThumbCache::SaveInfo(int id, const PageInfo& pi)
-{
-	info_[id] = pi;
-	std::error_code ec;
-	fs::create_directories(folder_, ec);
-	auto clean = [](std::string s) {
-		for (auto& c : s)
-			if (c == '\t' || c == '\n' || c == '\r') c = ' ';
-		return s;
-	};
-	std::ofstream out(folder_ / L"info.tsv", std::ios::app | std::ios::binary);
-	out << id << '\t' << clean(pi.title) << '\t' << clean(pi.author) << '\n';
-}
-
 void ThumbCache::StartThreads()
 {
 	if (threads_.empty())
@@ -574,21 +651,13 @@ void ThumbCache::StartThreads()
 	cv_.notify_one();
 }
 
-bool ThumbCache::Info(int id, PageInfo& out, bool ask)
+bool ThumbCache::Info(int id, PageInfo& out)
 {
 	std::lock_guard<std::mutex> lk(mtx_);
 	auto it = info_.find(id);
-	if (it != info_.end()) {
-		out = it->second;
-		return true;
-	}
-	if (!ask || id <= 0 || folder_.empty() || stop_ || !infoAsked_.insert(id).second) return false;
-	ThumbSource src;
-	src.pageId = id;
-	src.infoOnly = true;
-	queue_.emplace_back("", src);
-	StartThreads();
-	return false;
+	if (it == info_.end()) return false;
+	out = it->second;
+	return true;
 }
 
 fs::path ThumbCache::Get(const std::string& key, const ThumbSource& src)
@@ -600,7 +669,7 @@ fs::path ThumbCache::Get(const std::string& key, const ThumbSource& src)
 	if (it != state_.end()) return it->second == St::Ready ? png : fs::path();
 	std::error_code ec;
 	if (fs::exists(png, ec)) { state_[key] = St::Ready; return png; }
-	if (src.imageUrl.empty() && src.pageId <= 0 && src.localFile.empty()) return {};
+	if (src.imageUrl.empty() && src.localFile.empty()) return {};
 	state_[key] = St::Queued;
 	queue_.emplace_back(key, src);
 	StartThreads();
@@ -628,44 +697,11 @@ void ThumbCache::Worker()
 		const ThumbSource& src = job.second;
 		bool ok = false;
 		std::string err;
-		if (src.infoOnly) {
-			HttpResult r;
-			MapEntry m;
-			m.id = src.pageId;
-			std::string html = HttpGetString(std::string(kSiteRoot) + "/maps/" + std::to_string(src.pageId), r, &cancel_);
-			if (r.error.empty() && ParseMapPage(html, m)) {
-				std::lock_guard<std::mutex> lk(mtx_);
-				SaveInfo(src.pageId, {m.title, m.author});
-			}
-			continue;
-		}
 		if (!src.localFile.empty()) {
 			ok = ConvertToPng(U8Path(src.localFile), png, 256, err);
 		} else {
-			std::string image = src.imageUrl;
-			if (image.empty() && src.pageId > 0) { // read the picture's address from the map's page
-				HttpResult r;
-				MapEntry m;
-				m.id = src.pageId;
-				std::string html = HttpGetString(std::string(kSiteRoot) + "/maps/" + std::to_string(src.pageId), r, &cancel_);
-				if (r.error.empty()) {
-					ParseMapPage(html, m);
-					image = m.image;
-					std::lock_guard<std::mutex> lk(mtx_);
-					SaveInfo(src.pageId, {m.title, m.author});
-				}
-			}
-			// The site resizes pictures for its own pages: 256 px wide is a few KB instead of a full screenshot.
-			std::vector<std::string> urls;
-			if (!image.empty()) {
-				urls.push_back(std::string(kSiteRoot) + "/_next/image?url=" + UrlEncode(image) + "&w=256&q=75");
-				urls.push_back(image);
-			}
-			for (auto& u : urls) {
-				HttpResult r;
-				if (HttpDownloadFile(u, dl, r, &cancel_, nullptr) && ConvertToPng(dl, png, 256, err)) { ok = true; break; }
-				if (cancel_) break;
-			}
+			HttpResult r;
+			ok = HttpDownloadFile(src.imageUrl, dl, r, &cancel_, nullptr) && ConvertToPng(dl, png, 256, err);
 			fs::remove(dl, ec);
 		}
 		std::lock_guard<std::mutex> lk(mtx_);
@@ -866,7 +902,8 @@ void Manager::SaveCatalog()
 		std::ofstream out(tmp, std::ios::trunc | std::ios::binary);
 		for (auto& m : maps)
 			out << m.id << '\t' << NoTabs(m.title) << '\t' << m.url << '\t' << NoTabs(m.folder) << '\t' << m.image << '\t'
-			    << NoTabs(m.author) << '\n';
+			    << NoTabs(m.author) << '\t' << m.publicId << '\t' << m.updated << '\t' << m.released << '\t'
+			    << (m.detailed ? 1 : 0) << '\n';
 		if (!out) return;
 	}
 	fs::remove(dir / kCatalog, ec);
@@ -897,6 +934,14 @@ void Manager::LoadCatalog()
 		m.folder = f[3];
 		if (f.size() > 4) m.image = f[4];
 		if (f.size() > 5) m.author = f[5];
+		if (f.size() > 9) {
+			m.publicId = f[6];
+			m.updated = f[7];
+			m.released = f[8];
+			m.detailed = f[9] == "1";
+		} else {
+			m.detailed = true; // saved by a version that read bakkesplugins.com, links included
+		}
 		if (m.id > 0 && !m.folder.empty()) maps.push_back(std::move(m));
 	}
 	if (maps.empty()) return;
@@ -1008,6 +1053,17 @@ void Manager::AppendManifest(int id, const std::string& url, const std::string& 
 	out << id << '\t' << url << '\t' << folder << '\n';
 }
 
+bool Manager::SameFile(const std::string& recordedUrl, const MapEntry& m)
+{
+	if (!m.url.empty() && recordedUrl == m.url) return true;
+	if (recordedUrl.rfind("https://cdn.bakkesplugins.com/", 0) == 0) {
+		// Installed before the move to modifyapp.com: the links differ but the files are the same, unless the
+		// map changed since. The first version of this plugin came out that day, so no install is older.
+		return (m.detailed ? m.released : m.updated) < std::string("2026-12-10");
+	}
+	return !m.detailed; // not read yet: nothing says it changed
+}
+
 void Manager::RefreshStates()
 {
 	std::vector<MapEntry> maps;
@@ -1032,9 +1088,9 @@ void Manager::RefreshStates()
 			if (size) m.error = "still in the mods folder";
 			continue;
 		}
-		if (m.url.empty()) { m.state = MapState::NoDownload; continue; }
+		if (m.detailed && m.url.empty()) { m.state = MapState::NoDownload; continue; }
 		auto dup = manifest.find(m.id);
-		if (dup != manifest.end() && IsDupRow(dup->second.folder) && dup->second.url == m.url) {
+		if (dup != manifest.end() && IsDupRow(dup->second.folder) && SameFile(dup->second.url, m)) {
 			m.state = MapState::Duplicate;
 			m.error = "same file as \"" + dup->second.folder.substr(kDupPrefix.size()) + "\"";
 			continue;
@@ -1042,11 +1098,25 @@ void Manager::RefreshStates()
 		bool installed = size.has_value();
 		auto it = manifest.find(m.id);
 		if (!installed) m.state = MapState::Pending;
-		else if (it != manifest.end() && it->second.url != m.url) m.state = MapState::Update;
+		else if (it != manifest.end() && !SameFile(it->second.url, m)) m.state = MapState::Update;
 		else m.state = MapState::Installed;
 	}
 	std::lock_guard<std::mutex> lk(mtx_);
 	maps_ = std::move(maps);
+}
+
+void Manager::RefreshOldList()
+{
+	if (autoScanned_ || cancel_) return;
+	autoScanned_ = true;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		for (auto& m : maps_)
+			if (!m.publicId.empty()) return;
+	}
+	try {
+		if (Scan()) BuildLocal();
+	} catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
 }
 
 void Manager::Run(Job job)
@@ -1056,7 +1126,7 @@ void Manager::Run(Job job)
 	bool ok = true;
 	int moved = 0;
 	try {
-		if (job != Job::Scan) LoadCatalog(); // does nothing once there is a list
+		LoadCatalog(); // does nothing once there is a list
 		if (job == Job::DeleteDuplicates || job == Job::DeleteMaps || job == Job::Blacklist || job == Job::Local) {
 			// handled below
 		} else if (job == Job::FixDuplicates) {
@@ -1074,6 +1144,7 @@ void Manager::Run(Job job)
 			if (job == Job::DeleteMaps) DeleteMaps();
 			else if (job == Job::Blacklist) ChangeBlacklist();
 			BuildLocal();
+			if (job == Job::Local) RefreshOldList();
 			if (job == Job::Local) {
 				std::lock_guard<std::mutex> lk(mtx_);
 				status_ = std::to_string(local_.size()) + " maps in your mods folder.";
@@ -1092,6 +1163,7 @@ void Manager::Run(Job job)
 	}
 	try { BuildLocal(); } catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
 	if (job == Job::FixDuplicates) {
+		RefreshOldList(); // this job runs when the plugin loads
 		std::string msg = moved ? "Moved " + std::to_string(moved) + " duplicate map folders to " + PathToU8(DuplicatesFolder())
 		                        : "No duplicate package names in the mods folder.";
 		SetStatus(msg);
@@ -1133,70 +1205,82 @@ void Manager::Run(Job job)
 	if (onFinished) onFinished(s.str());
 }
 
+std::string Manager::SiteGet(const std::string& url, HttpResult& r)
+{
+	std::string body;
+	for (int attempt = 0; attempt < 3 && !cancel_; ++attempt) {
+		r = HttpResult{};
+		body = HttpGetString(url, r, &cancel_);
+		if (r.error.empty() || r.cancelled || r.status == 404) break;
+		if (r.retryAfter > 600) break; // told to stay away for long: give up, the user can try again later
+		if (r.retryAfter) // the next request waits for it
+			Log(false, "modifyapp.com asked to slow down: waiting " + std::to_string(r.retryAfter) + " seconds.");
+		else
+			for (int w = 0; w < 15 * (attempt + 1) && !cancel_; ++w) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+	}
+	if (r.retryAfter && !r.error.empty())
+		r.error = "the site's request limit is reached, try again in " + std::to_string(r.retryAfter / 60 + 1) + " minutes";
+	return body;
+}
+
+bool Manager::ReadDetails(MapEntry& m, HttpResult& r)
+{
+	std::string json = SiteGet(std::string(kSiteRoot) + "/api/v2/mods/" + m.publicId, r);
+	if (r.error.empty() && !cancel_ && !ParseMapDetails(json, m)) r.error = "the site's answer could not be read";
+	return r.error.empty() && !cancel_;
+}
+
 bool Manager::Scan()
 {
-	SetStatus("Reading the map list (page 1)...");
-	auto getWithRetry = [&](const std::string& url, HttpResult& r) {
-		std::string body;
-		for (int attempt = 0; attempt < 3 && !cancel_; ++attempt) {
-			r = HttpResult{};
-			body = HttpGetString(url, r, &cancel_);
-			if (r.error.empty() || r.status == 404) break;
-			std::this_thread::sleep_for(std::chrono::milliseconds(1500 * (attempt + 1)));
-		}
-		return body;
-	};
-
-	HttpResult r;
-	std::string first = getWithRetry(std::string(kSiteRoot) + "/maps", r);
-	if (!r.error.empty()) { Log(true, "Cannot reach bakkesplugins.com: " + r.error); return false; }
-	std::vector<int> ids = ParseMapIds(first);
-	std::set<int> seen(ids.begin(), ids.end());
-	std::map<int, MapEntry> cards;
-	for (auto& c : ParseListCards(first)) cards[c.id] = c;
-	int pages = ParsePageCount(first);
-	if (pages <= 0) pages = 100; // unknown: stop at the first page that adds nothing
-	for (int p = 2; p <= pages && !cancel_; ++p) {
-		SetStatus("Reading the map list (page " + std::to_string(p) + " of " + std::to_string(pages) + ")...");
-		std::string html = getWithRetry(std::string(kSiteRoot) + "/maps?page=" + std::to_string(p), r);
-		if (!r.error.empty()) { Log(true, "List page " + std::to_string(p) + ": " + r.error); continue; }
-		size_t before = ids.size();
-		for (auto& c : ParseListCards(html)) cards[c.id] = c;
-		for (int id : ParseMapIds(html))
-			if (seen.insert(id).second) ids.push_back(id);
-		if (ids.size() == before && pages == 100) break;
+	// The list comes 60 maps at a time. Download links are read later, only for the maps that need them.
+	const int kPageSize = 60;
+	std::vector<MapEntry> found;
+	std::set<int> seen;
+	int total = 0;
+	for (int page = 1; page == 1 || (page - 1) * kPageSize < total; ++page) {
+		SetStatus("Reading the map list (page " + std::to_string(page) +
+		          (total ? " of " + std::to_string((total + kPageSize - 1) / kPageSize) : "") + ")...");
+		HttpResult r;
+		std::string json = SiteGet(std::string(kSiteRoot) + "/api/v2/games/rocket-league/mods?type=map&sort=newest&pageSize=" +
+		                               std::to_string(kPageSize) + "&page=" + std::to_string(page), r);
+		if (cancel_) return false;
+		std::vector<MapEntry> cards;
+		if (r.error.empty() && !ParseMapList(json, cards, total)) r.error = "the site's answer could not be read";
+		if (!r.error.empty()) { Log(true, "Cannot read the map list on modifyapp.com: " + r.error); return false; }
+		for (auto& m : cards)
+			if (seen.insert(m.id).second) found.push_back(std::move(m));
 	}
-	if (cancel_) return false;
-	Log(false, "Found " + std::to_string(ids.size()) + " maps on " + std::to_string(pages) + " pages.");
+	if (found.empty()) { Log(true, "modifyapp.com returned an empty map list."); return false; }
+	Log(false, "Found " + std::to_string(found.size()) + " maps on modifyapp.com.");
 
-	// Read every map page for its title and download link.
-	std::vector<MapEntry> found(ids.size());
-	std::atomic<size_t> next{0}, finished{0};
-	auto worker = [&] {
-		for (size_t i; (i = next++) < ids.size() && !cancel_;) {
-			MapEntry m;
-			m.id = ids[i];
-			HttpResult rr;
-			std::string html = getWithRetry(std::string(kSiteRoot) + "/maps/" + std::to_string(m.id), rr);
-			if (rr.error.empty()) ParseMapPage(html, m);
-			else {
-				m.title = "Map " + std::to_string(m.id);
-				Log(true, "Map page " + std::to_string(m.id) + ": " + rr.error);
+	// Keep the links read before for maps that did not change since.
+	LoadManifest();
+	std::vector<size_t> check;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		std::map<int, const MapEntry*> before;
+		for (auto& m : maps_) before[m.id] = &m;
+		for (size_t i = 0; i < found.size(); ++i) {
+			auto& m = found[i];
+			auto b = before.find(m.id);
+			if (b != before.end() && b->second->detailed && !b->second->publicId.empty() && b->second->updated == m.updated) {
+				m.url = b->second->url;
+				m.released = b->second->released;
+				m.detailed = true;
 			}
-			auto card = cards.find(m.id);
-			if (card != cards.end()) {
-				if (m.image.empty()) m.image = card->second.image;
-				m.author = card->second.author;
-				if (!rr.error.empty() && !card->second.title.empty()) m.title = card->second.title;
-			}
-			found[i] = m;
-			size_t f = ++finished;
-			SetStatus("Reading map pages: " + std::to_string(f) + " / " + std::to_string(ids.size()));
+			// Installed and changed on the site: is there a new file, or only a new description?
+			auto row = manifest_.find(m.id);
+			bool old = row != manifest_.end() && row->second.url.rfind("https://cdn.bakkesplugins.com/", 0) == 0;
+			if (row != manifest_.end() && !m.detailed && !(old && SameFile(row->second.url, m))) check.push_back(i);
 		}
-	};
-	std::vector<std::thread> pool;
-	for (int k = 0; k < 4; ++k) pool.emplace_back(worker); // the site answers about one page at a time anyway
-	for (auto& t : pool) t.join();
+	}
+	for (size_t k = 0; k < check.size() && !cancel_; ++k) {
+		SetStatus("Checking for updates: " + std::to_string(k + 1) + " / " + std::to_string(check.size()));
+		HttpResult r;
+		if (ReadDetails(found[check[k]], r) || cancel_) continue;
+		Log(true, found[check[k]].title + ": " + r.error);
+		if (r.retryAfter) break;
+	}
 	if (cancel_) return false;
 
 	std::sort(found.begin(), found.end(), [](const MapEntry& a, const MapEntry& b) {
@@ -1204,7 +1288,6 @@ bool Manager::Scan()
 	});
 
 	// Folder names: keep the one recorded for maps installed before, then make the rest unique.
-	LoadManifest();
 	std::map<int, ManifestRow> manifest;
 	{
 		std::lock_guard<std::mutex> lk(mtx_);
@@ -1292,6 +1375,7 @@ void Manager::Download()
 		for (auto& m : maps_)
 			if (m.state == MapState::Queued) m.state = MapState::Pending;
 	}
+	SaveCatalog(); // keeps the links read along the way
 	fs::remove_all(mods / kTempDir, ec);
 }
 
@@ -1314,6 +1398,24 @@ void Manager::InstallOne(size_t i)
 	try {
 		SetMap(i, [](MapEntry& e) { e.state = MapState::Downloading; e.bytesDone = e.bytesTotal = 0; });
 		HttpResult r;
+		if (!m.detailed) {
+			if (!ReadDetails(m, r)) {
+				if (r.cancelled || cancel_) {
+					SetMap(i, [](MapEntry& e) { e.state = MapState::Pending; });
+					return;
+				}
+				fail(r.error);
+				if (r.retryAfter) cancel_ = true; // the limit is reached: every other map would fail too
+				return;
+			}
+			SetMap(i, [&](MapEntry& e) {
+				e.url = m.url;
+				e.released = m.released;
+				e.detailed = true;
+				if (m.url.empty()) e.state = MapState::NoDownload;
+			});
+			if (m.url.empty()) return;
+		}
 		bool ok = false;
 		for (int attempt = 0; attempt < 3; ++attempt) {
 			r = HttpResult{};
@@ -1321,6 +1423,7 @@ void Manager::InstallOne(size_t i)
 				SetMap(i, [&](MapEntry& e) { e.bytesDone = done; e.bytesTotal = total; });
 			});
 			if (ok || r.cancelled || r.status == 404 || r.status == 403 || r.status == 410) break;
+			if (r.retryAfter > 600) break;
 			for (int w = 0; w < 20 * (attempt + 1) && !cancel_; ++w)
 				std::this_thread::sleep_for(std::chrono::milliseconds(100));
 		}
@@ -1331,6 +1434,10 @@ void Manager::InstallOne(size_t i)
 				return;
 			}
 			fail(r.status == 404 ? "the file is missing on the site (HTTP 404)" : r.error);
+			if (r.retryAfter) {
+				Log(true, "modifyapp.com's request limit is reached. Try again in " + std::to_string(r.retryAfter / 60 + 1) + " minutes.");
+				cancel_ = true;
+			}
 			return;
 		}
 		{

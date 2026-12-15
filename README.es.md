@@ -3,10 +3,10 @@
 [English](README.md) · [Français](README.fr.md) · **Español**
 
 Un plugin de BakkesMod para Rocket League que descarga todos los mapas de
-[bakkesplugins.com/maps](https://bakkesplugins.com/maps) e instala cada uno en su propia
+[modifyapp.com](https://modifyapp.com/rocket-league/maps) e instala cada uno en su propia
 carpeta dentro de la carpeta `mods` del juego, donde el Workshop Map Loader los encuentra.
 
-**Instálalo desde bakkesplugins.com: [bakkesplugins.com/plugin/933](https://bakkesplugins.com/plugin/933)** (ID del plugin `933`)
+**Instálalo desde modifyapp.com: [modifyapp.com/rocket-league/plugins/933](https://modifyapp.com/rocket-league/plugins/933)** (ID del plugin `933`)
 
 Sitio web: **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
 
@@ -29,16 +29,16 @@ Por **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 - Haz clic en el enlace de un mapa para copiarlo y enviarlo a un amigo (una burbuja lo confirma). Una columna **Creator** muestra quién hizo cada mapa.
 - **Favoritos**: haz clic en la estrella junto a un mapa (o clic derecho) y encuéntralo en la pestaña **Favorites**.
 - Clic derecho en un mapa para compartirlo, o **Delete & blacklist** para borrarlo y ponerlo en la lista negra con un clic.
-- **Show all maps on the site**: todos los mapas de bakkesplugins.com con su imagen, autor, tamaño en disco y estado.
+- **Show all maps on the site**: todos los mapas de modifyapp.com con su imagen, autor, tamaño en disco y estado.
 - **Delete selected** borra los mapas que no quieres y los pone en la lista negra, para que nunca se vuelvan a descargar.
 - Puedes seguir jugando mientras descarga. **Stop** cancela limpiamente.
 
 ## Instalación
 
-### Recomendado: desde bakkesplugins.com
+### Recomendado: desde modifyapp.com
 
 1. Abre **BakkesMod** (y Rocket League, si quieres).
-2. Abre la [página de DLeveryMaps en bakkesplugins.com](https://bakkesplugins.com/plugin/933) y haz clic en **Install**. Si el navegador pide abrir BakkesMod, acéptalo.
+2. Abre la [página de DLeveryMaps en modifyapp.com](https://modifyapp.com/rocket-league/plugins/933) y haz clic en **Install**. Si el navegador pide abrir BakkesMod, acéptalo.
 3. O, en el juego: pulsa **F2**, ve a **Plugins > Plugin Manager**, escribe el ID del plugin `933` y haz clic en **Install**.
 4. Pulsa **F4** (o **F2** > **Plugins > DLeveryMaps**) y haz clic en **Download all maps**.
 
@@ -58,7 +58,7 @@ A mano:
 
 `DLeveryMaps.dll` va adjunto en cada [versión](../../releases).
 
-Opcional: si no puedes usar bakkesplugins.com, `DLeveryMaps_Setup.exe` (en la página de [versiones](../../releases))
+Opcional: si no puedes usar modifyapp.com, `DLeveryMaps_Setup.exe` (en la página de [versiones](../../releases))
 copia el plugin en BakkesMod y lo activa por ti.
 
 ## Uso
@@ -68,22 +68,23 @@ copia el plugin en BakkesMod y lo activa por ti.
 
 Comandos de consola: `dlm_scan`, `dlm_download_all`, `dlm_fix_duplicates`, `dlm_delete_duplicates`, `dlm_stop`,
 `dlm_delete <id> ...` (borrar y poner en la lista negra), `dlm_blacklist <id> ...`, `dlm_unblacklist <id> ...`.
-El id es el número en la dirección del mapa, `bakkesplugins.com/maps/<id>`.
+El id es el número del enlace que se copia con clic derecho en el mapa (**Share: copy the map's link**):
+`modifyapp.com/rocket-league/maps/<id>`. Los números antiguos de bakkesplugins.com también funcionan.
 
 ### Tus mapas
 
 **Show your maps** muestra todos los mapas de tu carpeta mods, incluso los que añadiste tú, con su imagen de vista
-previa (la de bakkesplugins.com, o una imagen dentro de la carpeta del mapa). No hace falta escanear el sitio.
+previa (la de modifyapp.com, o una imagen dentro de la carpeta del mapa). La primera vez se lee la lista de mapas del sitio, lo que tarda unos segundos.
 
 - **Doble clic** en un mapa para jugarlo en juego libre (comando `load_workshop` de BakkesMod). Sal antes de las partidas en línea.
 - Columnas: imagen, **Map** (con su tamaño), **Map file** (el nombre real del archivo `.upk`/`.udk`, p. ej. `LethMinigolf3Final.upk`),
   **Creator** (creador) y **Link** (enlace). El nombre del archivo suele ser más fácil de encontrar con **Search** que el título del sitio; haz clic para copiarlo. Haz clic en el enlace para copiarlo:
-  una burbujita dice «Link copied!», listo para pegar a un amigo. Los creadores vienen de bakkesplugins.com.
+  una burbujita dice «Link copied!», listo para pegar a un amigo. Los creadores vienen de modifyapp.com.
 - Haz clic en la **estrella** para añadir un mapa a favoritos. La pestaña **Favorites** muestra solo esos mapas
   (guardados en `data\DLeveryMaps\favorites.txt`).
 - Clic para seleccionar, Ctrl+clic para añadir uno, Mayús+clic para un rango. **Add to favorites** también sirve para la selección.
 - Clic derecho: **Play in freeplay** (jugar), **Add to favorites** (favorito), **Share: copy the map's link** (compartir),
-  **Copy the direct download link**, **Open on bakkesplugins.com**, **Open its folder**, **Delete & blacklist**
+  **Copy the direct download link**, **Open on modifyapp.com**, **Open its folder**, **Delete & blacklist**
   (borrar y lista negra), **Delete...**, **Blacklist**.
 
 Cuando un mapa se cuelga o no te gusta: clic derecho > **Delete & blacklist**. Se borra al instante y nunca se vuelve a descargar.
@@ -104,7 +105,7 @@ Haz clic en los mapas para seleccionarlos (Mayús+clic para un rango, **Select s
 - **Blacklist selected** conserva los archivos pero detiene las descargas y actualizaciones de esos mapas.
 - **Remove from blacklist** deja que la próxima descarga los vuelva a traer.
 
-Clic derecho en un mapa para las mismas acciones, su página en bakkesplugins.com o su carpeta. Un mapa en el que estás
+Clic derecho en un mapa para las mismas acciones, su página en modifyapp.com o su carpeta. Un mapa en el que estás
 jugando no se puede borrar hasta que salgas de él. La lista negra está en
 `%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\blacklist.txt` (una línea `id<TAB>título` por mapa).
 
@@ -140,7 +141,7 @@ Para usar otra carpeta del SDK, añade `-DBAKKESMOD_SDK=<ruta>`. El resultado es
 
 ## Desinstalar
 
-- Desde bakkesplugins.com: pulsa **F2**, ve a **Plugins > Plugin Manager** y desinstala DLeveryMaps. Tus mapas se quedan en la carpeta mods.
+- Desde modifyapp.com: pulsa **F2**, ve a **Plugins > Plugin Manager** y desinstala DLeveryMaps. Tus mapas se quedan en la carpeta mods.
 - Instalado con el setup opcional: **Configuración > Aplicaciones > Aplicaciones instaladas > DLeveryMaps > Desinstalar**, o ejecuta `DLeveryMaps_Setup.exe`
   y haz clic en **Uninstall...** (o `DLeveryMaps_Setup.exe /uninstall`). Quita el plugin, su línea en `plugins.cfg`
   y sus ajustes, y también puede borrar los mapas que descargó.
@@ -161,4 +162,4 @@ Esos archivos no están en git; van adjuntos en cada [versión](../../releases).
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE). Dear ImGui (`external/imgui`) tiene licencia MIT, de Omar Cornut.
-Los mapas son obra de sus autores y están alojados en bakkesplugins.com. DLeveryMaps solo los descarga.
+Los mapas son obra de sus autores y están alojados en modifyapp.com. DLeveryMaps solo los descarga.

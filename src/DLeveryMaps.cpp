@@ -20,7 +20,7 @@
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "ole32.lib")
 
-BAKKESMOD_PLUGIN(DLeveryMaps, "DLeveryMaps - download every map from bakkesplugins.com", plugin_version, PLUGINTYPE_FREEPLAY)
+BAKKESMOD_PLUGIN(DLeveryMaps, "DLeveryMaps - download every map from modifyapp.com", plugin_version, PLUGINTYPE_FREEPLAY)
 
 namespace fs = std::filesystem;
 
@@ -82,7 +82,7 @@ void DLeveryMaps::onLoad()
 	};
 
 	cvarManager->registerNotifier("dlm_scan", [this](std::vector<std::string>) { mgr_.StartScan(); },
-	                              "DLeveryMaps: read the map list from bakkesplugins.com", PERMISSION_ALL);
+	                              "DLeveryMaps: read the map list from modifyapp.com", PERMISSION_ALL);
 	cvarManager->registerNotifier("dlm_download_all", [this](std::vector<std::string>) { mgr_.StartDownloadAll(); },
 	                              "DLeveryMaps: download and install every map", PERMISSION_ALL);
 	cvarManager->registerNotifier("dlm_fix_duplicates", [this](std::vector<std::string>) { mgr_.StartFixDuplicates(); },
@@ -92,7 +92,7 @@ void DLeveryMaps::onLoad()
 	auto ids = [](const std::vector<std::string>& args) {
 		std::vector<int> v;
 		for (size_t i = 1; i < args.size(); ++i)
-			if (int id = atoi(args[i].c_str())) v.push_back(id);
+			if (int id = atoi(args[i].c_str())) v.push_back(dlm::MapId(id)); // the number in a copied link, or the old one
 		return v;
 	};
 	cvarManager->registerNotifier("dlm_delete", [this, ids](std::vector<std::string> a) { mgr_.StartDeleteMaps(ids(a), true); },
@@ -339,7 +339,7 @@ void DLeveryMaps::RenderSettings()
 	dlm::Snapshot s = mgr_.GetSnapshot();
 	const ImVec4 green(0.4f, 0.9f, 0.4f, 1), red(1, 0.45f, 0.4f, 1), yellow(1, 0.85f, 0.3f, 1), grey(0.6f, 0.6f, 0.6f, 1);
 
-	ImGui::TextUnformatted("Downloads every map from bakkesplugins.com/maps and installs each one in its own folder.");
+	ImGui::TextUnformatted("Downloads every map from modifyapp.com and installs each one in its own folder.");
 	ImGui::TextColored(grey, "DLeveryMaps %s  -  DLeveryMaps.aidellm.com  -  By WeConnected from www.aidellm.com", plugin_version);
 	ImGui::Separator();
 
@@ -525,7 +525,6 @@ static std::string LocalKey(const dlm::LocalMap& m, dlm::ThumbSource& src)
 {
 	if (m.id > 0) {
 		src.imageUrl = m.image;
-		src.pageId = m.id;
 		return std::to_string(m.id);
 	}
 	if (m.preview.empty()) return {};
@@ -536,8 +535,6 @@ static std::string LocalKey(const dlm::LocalMap& m, dlm::ThumbSource& src)
 	snprintf(buf, sizeof(buf), "f_%08x", h);
 	return buf;
 }
-
-static std::string MapPage(int id) { return "https://bakkesplugins.com/maps/" + std::to_string(id); }
 
 void DLeveryMaps::CopyText(const std::string& text, const std::string& what)
 {
@@ -731,11 +728,11 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 {
 	const ImVec4 grey(0.6f, 0.6f, 0.6f, 1), purple(0.75f, 0.6f, 1, 1), yellow(1, 0.85f, 0.3f, 1);
 
-	// Creator and title: from the site list, else from the map's page (read in the background, kept on disk).
-	auto infoOf = [&](const dlm::LocalMap& m, bool ask) {
+	// Creator and title: from the site list, else what an older version saved.
+	auto infoOf = [&](const dlm::LocalMap& m) {
 		dlm::PageInfo pi{m.title, m.author};
 		dlm::PageInfo page;
-		if (m.id > 0 && m.author.empty() && thumbs_.Info(m.id, page, ask)) {
+		if (m.id > 0 && m.author.empty() && thumbs_.Info(m.id, page)) {
 			pi.author = page.author;
 			if (m.title == m.name && !page.title.empty()) pi.title = page.title;
 		}
@@ -750,7 +747,7 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 		if (favoritesOnly && !favorites_.count(m.name)) continue;
 		total += m.bytes;
 		if (!filter.empty()) {
-			dlm::PageInfo pi = infoOf(m, false);
+			dlm::PageInfo pi = infoOf(m);
 			if (ToLower(pi.title).find(filter) == std::string::npos && ToLower(pi.author).find(filter) == std::string::npos &&
 			    ToLower(m.name).find(filter) == std::string::npos && ToLower(m.fileName).find(filter) == std::string::npos)
 				continue;
@@ -851,7 +848,7 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 	while (clipper.Step()) {
 		for (int r = clipper.DisplayStart; r < clipper.DisplayEnd; ++r) {
 			auto& m = s.local[rows[r]];
-			dlm::PageInfo info = infoOf(m, true);
+			dlm::PageInfo info = infoOf(m);
 			bool fav = favorites_.count(m.name) > 0;
 			ImGui::PushID(m.name.c_str());
 			bool sel = localSel_.count(m.name) > 0;
@@ -885,11 +882,11 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 				}
 				ImGui::Separator();
 				if (m.id > 0) {
-					if (ImGui::MenuItem("Share: copy the map's link")) CopyText(MapPage(m.id), "Link");
+					if (ImGui::MenuItem("Share: copy the map's link")) CopyText(dlm::MapPageUrl(m.id), "Link");
 					if (!m.zipUrl.empty() && ImGui::MenuItem("Copy the direct download link")) CopyText(m.zipUrl, "Download link");
-					if (ImGui::MenuItem("Open on bakkesplugins.com")) OpenUrl(MapPage(m.id));
+					if (ImGui::MenuItem("Open on modifyapp.com")) OpenUrl(dlm::MapPageUrl(m.id));
 				} else {
-					ImGui::TextColored(grey, "Not from bakkesplugins.com: no link to share");
+					ImGui::TextColored(grey, "Not from modifyapp.com: no link to share");
 				}
 				if (ImGui::MenuItem("Open its folder")) {
 					fs::path p = dlm::U8Path(pathBuf_) / dlm::U8Path(m.name);
@@ -939,8 +936,8 @@ void DLeveryMaps::RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly)
 			// link
 			if (m.id > 0) {
 				char link[64];
-				snprintf(link, sizeof(link), "bakkesplugins.com/maps/%d", m.id);
-				if (Link(link)) CopyText(MapPage(m.id), "Link");
+				snprintf(link, sizeof(link), "modifyapp.com/.../maps/%d", dlm::SiteId(m.id));
+				if (Link(link)) CopyText(dlm::MapPageUrl(m.id), "Link");
 			} else {
 				ImGui::TextColored(grey, "No link");
 			}
@@ -977,7 +974,7 @@ void DLeveryMaps::RenderSiteList(const dlm::Snapshot& s)
 	    purple(0.75f, 0.6f, 1, 1);
 
 	if (!s.scanned) {
-		ImGui::TextColored(grey, "Press \"Scan site\" above to list every map on bakkesplugins.com.");
+		ImGui::TextColored(grey, "Press \"Scan site\" above to list every map on modifyapp.com.");
 		return;
 	}
 	ImGui::PushItemWidth(130);
@@ -1067,7 +1064,6 @@ void DLeveryMaps::RenderSiteList(const dlm::Snapshot& s)
 				ImGui::SameLine();
 				dlm::ThumbSource src;
 				src.imageUrl = m.image;
-				src.pageId = m.id;
 				Picture(ThumbTexture(std::to_string(m.id), src), thumbW, thumbH);
 			}
 			ImGui::NextColumn();
@@ -1075,9 +1071,9 @@ void DLeveryMaps::RenderSiteList(const dlm::Snapshot& s)
 			// title, author, size
 			if (ImGui::Selectable(m.title.c_str(), sel)) clickedRow = r;
 			if (ImGui::BeginPopupContextItem("ctx")) {
-				if (ImGui::MenuItem("Share: copy the map's link")) CopyText(MapPage(m.id), "Link");
+				if (ImGui::MenuItem("Share: copy the map's link")) CopyText(dlm::MapPageUrl(m.id), "Link");
 				if (!m.url.empty() && ImGui::MenuItem("Copy the direct download link")) CopyText(m.url, "Download link");
-				if (ImGui::MenuItem("Open on bakkesplugins.com")) OpenUrl(MapPage(m.id));
+				if (ImGui::MenuItem("Open on modifyapp.com")) OpenUrl(dlm::MapPageUrl(m.id));
 				if (m.diskBytes > 0 && ImGui::MenuItem("Open its folder"))
 					ShellExecuteW(nullptr, L"open", (dlm::U8Path(pathBuf_) / dlm::U8Path(m.folder)).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 				if (!s.busy) {
@@ -1099,7 +1095,7 @@ void DLeveryMaps::RenderSiteList(const dlm::Snapshot& s)
 				}
 				ImGui::EndPopup();
 			}
-			if (ImGui::IsItemHovered()) ImGui::SetTooltip("bakkesplugins.com/maps/%d\nFolder: %s", m.id, m.folder.c_str());
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\nFolder: %s", dlm::MapPageUrl(m.id).c_str(), m.folder.c_str());
 			std::string sub = m.author.empty() ? "" : "by " + m.author;
 			if (m.diskBytes) sub += (sub.empty() ? "" : "  -  ") + FormatBytes(m.diskBytes);
 			ImGui::TextColored(grey, "%s", sub.c_str());
@@ -1182,7 +1178,7 @@ void DLeveryMaps::RenderDeletePopup(const dlm::Snapshot& s)
 		if (!blacklistOnDelete_) ImGui::TextColored(yellow, "Without the blacklist, \"Download all maps\" puts them back.");
 	}
 	if (withId < (int)pendingDelete_.size())
-		ImGui::TextColored(grey, "Maps you added yourself are not on bakkesplugins.com: they are just deleted.");
+		ImGui::TextColored(grey, "Maps you added yourself are not on modifyapp.com: they are just deleted.");
 	ImGui::TextColored(grey, "A map you are playing on right now cannot be deleted until you leave it.");
 	ImGui::Spacing();
 	if (s.busy) {
