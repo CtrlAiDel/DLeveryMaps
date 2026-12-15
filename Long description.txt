@@ -2,7 +2,7 @@ DLeveryMaps - every Rocket League workshop map, in one click
 By WeConnected - www.aidellm.com
 Website: DLeveryMaps.aidellm.com
 
-DLeveryMaps is a BakkesMod plugin that downloads every map listed on bakkesplugins.com/maps and installs each one in its own folder of Rocket League's mods folder (TAGame\CookedPCConsole\mods). The Workshop Map Loader then shows them all, ready to play.
+DLeveryMaps is a BakkesMod plugin that downloads every map listed on modifyapp.com and installs each one in its own folder of Rocket League's mods folder (TAGame\CookedPCConsole\mods). The Workshop Map Loader then shows them all, ready to play.
 
 How it works
 - Press F4 (or F2 > Plugins > DLeveryMaps) and press "Download all maps".
@@ -18,10 +18,11 @@ Every map, your choice
 - F4 opens DLeveryMaps anywhere in game. Change the key or turn it off in the Bind section.
 - See who created each map, click a map's link to copy it for a friend, and star your favorites (Favorites tab).
 - Right-click a map to share it, or "Delete & blacklist" it in one click when it crashes or you don't like it.
-- "Show all maps on the site" lists every map on bakkesplugins.com with its picture, author, size on disk and status.
+- "Show all maps on the site" lists every map on modifyapp.com with its picture, author, size on disk and status.
 - Select the maps you don't want and press "Delete selected". They are blacklisted, so "Download all maps" never brings them back. "Remove from blacklist" undoes it.
 
 Good to know
+- bakkesplugins.com moved to modifyapp.com in December 2026: use version 1.7.0 or later. Maps you already have are recognized, and your favorites and blacklist are kept.
 - The full collection takes about 45 GB of disk space once installed (December 2026). Check your free disk space first.
 - Some maps on the site have no download file, and a few links are dead. The plugin lists both.
 - Console commands: dlm_scan, dlm_download_all, dlm_fix_duplicates, dlm_delete_duplicates, dlm_stop, dlm_delete <id>, dlm_blacklist <id>, dlm_unblacklist <id>.
@@ -32,5 +33,5 @@ Install
 - Then press F4 (or F2 > Plugins > DLeveryMaps) and press "Download all maps".
 Other ways (by hand, or an optional Windows installer) are on DLeveryMaps.aidellm.com.
 
-Maps are made by their authors and hosted on bakkesplugins.com. DLeveryMaps only downloads them for you.
+Maps are made by their authors and hosted on modifyapp.com. DLeveryMaps only downloads them for you.
 Open source (MIT).
