@@ -7,7 +7,7 @@ Upload this whole Website folder to the web root of DLeveryMaps.aidellm.com. ind
   maps.json                           the map list the plugin reads
   downloads\DLeveryMaps_Setup.exe     installer (plugin embedded)
   downloads\DLeveryMaps.zip           plugins\DLeveryMaps.dll
-  downloads\DLeveryMaps.dll           plain plugin
+  downloads\DLeveryMaps.dll           plain plugin (the web host blocks .dll files: the page links to the GitHub release)
 
 maps.json is not in git. Make it with ..\list\update-list.bat, then upload it to the web root.
 To refresh the list later, upload that one file again.
