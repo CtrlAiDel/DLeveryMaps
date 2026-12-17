@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DLeveryMaps · Every Rocket League workshop map in one click</title>
-<meta name="description" content="BakkesMod plugin for Rocket League that downloads and installs every workshop map from modifyapp.com in one click. By WeConnected.">
+<title>DLeveryMaps · Rocket League workshop maps in one click</title>
+<meta name="description" content="BakkesMod plugin for Rocket League that downloads and installs the workshop maps of modifyapp.com, 50 a day in one click. By WeConnected.">
 <meta property="og:title" content="DLeveryMaps">
-<meta property="og:description" content="Every Rocket League workshop map from modifyapp.com, in one click.">
+<meta property="og:description" content="The Rocket League workshop maps of modifyapp.com, 50 a day in one click.">
 <meta property="og:url" content="https://dleverymaps.aidellm.com/">
 <meta property="og:image" content="https://dleverymaps.aidellm.com/assets/plugin.jpg">
 <meta property="og:image:width" content="1058">
@@ -157,9 +157,9 @@
 <div class="hero">
   <div class="wrap">
     <div class="intro">
-      <span class="pill"><i></i>Version 1.7.0 · 366 maps on modifyapp.com</span>
-      <h1>Every Rocket League workshop map, <span>in one click.</span></h1>
-      <p class="lead">DLeveryMaps is a BakkesMod plugin. It downloads every map from modifyapp.com and installs it where the Workshop Map Loader finds it.</p>
+      <span class="pill"><i></i>Version 1.8.0 · 366 maps on modifyapp.com</span>
+      <h1>Rocket League workshop maps, <span>in one click.</span></h1>
+      <p class="lead">DLeveryMaps is a BakkesMod plugin. It downloads the maps of modifyapp.com, up to 50 a day, and installs them where the Workshop Map Loader finds them.</p>
       <div class="btns">
         <a class="btn primary bkp-link" href="https://modifyapp.com/rocket-league/plugins/933">Get it on modifyapp.com</a>
         <a class="btn" href="#download">Other ways to install</a>
@@ -177,9 +177,9 @@
         <div class="frame">
           <picture>
             <source srcset="assets/plugin.webp" type="image/webp">
-            <img id="shot" src="assets/plugin.jpg" width="1058" height="808" alt="The DLeveryMaps window in Rocket League: Download all maps, the progress bar, and Show your maps with the map Minigolf 3, its Map file LethMinigolf3Final.upk, its creator and its link">
+            <img id="shot" src="assets/plugin.jpg" width="1058" height="808" alt="The DLeveryMaps window in Rocket League: Download next 50 maps, the progress bar, and Show your maps with the map Minigolf 3, its Map file LethMinigolf3Final.upk, its creator and its link">
           </picture>
-          <button class="spot" data-n="1" style="left:32.4%;top:23.6%" aria-label="1: Download all maps">1</button>
+          <button class="spot" data-n="1" style="left:32.4%;top:23.6%" aria-label="1: Download next 50 maps">1</button>
           <button class="spot" data-n="2" style="left:62%;top:29.2%" aria-label="2: Progress">2</button>
           <button class="spot" data-n="3" style="left:39.6%;top:19.5%" aria-label="3: F4 bind">3</button>
           <button class="spot" data-n="4" style="left:18.6%;top:40.6%" aria-label="4: Show your maps">4</button>
@@ -191,7 +191,7 @@
       </div>
     </div>
     <div class="tour" id="tour">
-      <button data-n="1"><span class="n">1</span><span><b>Download all maps</b>One click gets the whole collection.</span></button>
+      <button data-n="1"><span class="n">1</span><span><b>Download next 50 maps</b>One click gets the next maps, most downloaded first.</span></button>
       <button data-n="2"><span class="n">2</span><span><b>Live progress</b>Installed, to do, failed, duplicates skipped.</span></button>
       <button data-n="3"><span class="n">3</span><span><b>F4 opens it</b>Change the key, or unbind it.</span></button>
       <button data-n="4"><span class="n">4</span><span><b>Show your maps</b>Every map you have, with its picture.</span></button>
@@ -208,15 +208,16 @@
 <section id="features">
   <div class="wrap">
     <h2>What it does</h2>
-    <p class="sub">Press <b>F4</b> (or F2 › Plugins › DLeveryMaps) and press <b>Download all maps</b>. You can keep playing while it works.</p>
+    <p class="sub">Press <b>F4</b> (or F2 › Plugins › DLeveryMaps) and press <b>Download next 50 maps</b>. You can keep playing while it works.</p>
     <div class="grid">
-      <div class="card"><h3>The whole collection</h3><p>Reads the whole map list of modifyapp.com, then downloads and extracts each map into its own folder.</p></div>
+      <div class="card"><h3>The best maps first</h3><p>Choose the order: <b>most downloaded</b>, <b>top rated</b>, newest, name, size or creator, and reverse it with a second click. One click gets the next maps, up to 50 a day, each in its own folder. See them first in <b>Maps to download</b>: uncheck the ones you don't want, check the ones you want.</p></div>
+      <div class="card"><h3>Or just one map</h3><p>Click <b>Download</b> next to a map, or copy its address on modifyapp.com and paste it in <b>Download one map</b>.</p></div>
       <div class="card"><h3>Stays up to date</h3><p>Run it again later: maps you have are skipped, and maps changed on the site are updated.</p></div>
       <div class="card"><h3>Finds your game</h3><p>Finds the mods folder from the Workshop Map Loader setting or your Steam or Epic install. You can also choose it yourself.</p></div>
       <div class="card"><h3>No startup popups</h3><p>Keeps duplicate packages out of the game, so Rocket League never shows “Ambiguous package name”.</p></div>
       <div class="card"><h3>Runs in the background</h3><p>Downloads 3 maps at a time by default (up to 10), shows progress for each map, and <b>Stop</b> cancels cleanly.</p></div>
-      <div class="card"><h3>Your maps, ready to play</h3><p><b>Show your maps</b> lists every map in your mods folder with its preview picture. <b>Double-click a map to play it in freeplay.</b> Its <b>Map file</b> column shows the real <code>.upk</code> name (like <code>LethMinigolf3Final.upk</code>), easier to find with Search. See who created it, click its link to copy it for a friend, and star your <b>favorites</b>.</p></div>
-      <div class="card"><h3>Delete and blacklist</h3><p>Map crashes or you don't like it? Right-click it › <b>Delete &amp; blacklist</b>. Or select several and click <b>Delete selected</b>. They are blacklisted, so <b>Download all maps</b> never brings them back. Changed your mind? <b>Remove from blacklist</b>.</p></div>
+      <div class="card"><h3>Your maps, ready to play</h3><p><b>Show your maps</b> lists every map in your mods folder with its preview picture. <b>Click Play to open a map in freeplay.</b> Sort them by rating, downloads, most played, favorites or creator. Its <b>Map file</b> column shows the real <code>.upk</code> name (like <code>LethMinigolf3Final.upk</code>), easier to find with Search. See who created it, click its link to copy it for a friend, and star your <b>favorites</b>.</p></div>
+      <div class="card"><h3>Delete and blacklist</h3><p>Map crashes or you don't like it? Right-click it › <b>Delete &amp; blacklist</b>. Or select several and click <b>Delete selected</b>. They are blacklisted, so they are never downloaded again. Changed your mind? <b>Remove from blacklist</b>.</p></div>
       <div class="card"><h3>Opens with F4</h3><p>Press <b>F4</b> anywhere in game to open or close DLeveryMaps in its own window. Change the key or turn it off in the <b>Bind</b> section. It never replaces a key you already use.</p></div>
       <div class="card"><h3>Console commands</h3><p><code>dlm_download_all</code>, <code>dlm_scan</code>, <code>dlm_delete &lt;id&gt;</code>, <code>dlm_blacklist &lt;id&gt;</code>, <code>dlm_unblacklist &lt;id&gt;</code>, <code>dlm_fix_duplicates</code>, <code>dlm_stop</code>…</p></div>
     </div>
@@ -268,7 +269,7 @@
           <li>Start <b>BakkesMod</b> (and Rocket League, if you like).</li>
           <li>Open the <a class="bkp-link" href="https://modifyapp.com/rocket-league/plugins/933">DLeveryMaps page on modifyapp.com</a> and click <b>Install</b>. If your browser asks to open BakkesMod, allow it.</li>
           <li>Or, in game: press <b>F2</b>, go to <b>Plugins › Plugin Manager</b>, enter the plugin ID <code>933</code> and click <b>Install</b>.</li>
-          <li>Press <b>F4</b> (or <b>F2</b> › <b>Plugins › DLeveryMaps</b>) and click <b>Download all maps</b>.</li>
+          <li>Press <b>F4</b> (or <b>F2</b> › <b>Plugins › DLeveryMaps</b>) and click <b>Download next 50 maps</b>.</li>
         </ol>
       </div>
       <div>
@@ -284,7 +285,7 @@
         <ol class="steps">
           <li>Close Rocket League.</li>
           <li>Run <b>DLeveryMaps_Setup.exe</b>, check the mods folder, and click <b>Install</b>.</li>
-          <li>Start Rocket League with BakkesMod and press <b>F2</b>. Open <b>Plugins › DLeveryMaps</b> and click <b>Download all maps</b>.</li>
+          <li>Start Rocket League with BakkesMod and press <b>F2</b>. Open <b>Plugins › DLeveryMaps</b> and click <b>Download next 50 maps</b>.</li>
         </ol>
       </div>
     </div>
@@ -352,6 +353,7 @@
     <h2>FAQ</h2>
     <p class="sub">&nbsp;</p>
     <details><summary>How much disk space do I need?</summary><p>The full collection takes about 45 GB once installed (December 2026). Check your free space first.</p></details>
+    <details><summary>Why 50 maps a day?</summary><p>To go easy on modifyapp.com, which hosts the maps for free. The whole collection takes about a week. Maps with an update come first.</p></details>
     <details><summary>Do I need the Workshop Map Loader?</summary><p>DLeveryMaps installs the maps where the Workshop Map Loader looks for them. Use that plugin, or any loader that reads the <code>mods</code> folder, to play them.</p></details>
     <details><summary>Some maps say “No download” or “Failed”.</summary><p>A few maps on the site have no download file, and a few links are dead. DLeveryMaps lists them and downloads all the others.</p></details>
     <details><summary>How do I get rid of maps I don't want?</summary><p>In <b>F2 › Plugins › DLeveryMaps</b>, click the maps in the list to select them, then <b>Delete selected...</b>. Keep “Blacklist them” ticked and they are never downloaded again. To keep a map's files but stop updates, use <b>Blacklist selected</b>. The list is saved in <code>%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\blacklist.txt</code>.</p></details>

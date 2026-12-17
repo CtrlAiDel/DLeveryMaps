@@ -17,6 +17,7 @@ set(IMGUI ${CMAKE_SOURCE_DIR}/external/imgui/imgui)
 add_library(DLeveryMaps SHARED
   src/DLeveryMaps.cpp
   src/Core.cpp
+  src/Unzip.cpp
   ${IMGUI}/imgui.cpp
   ${IMGUI}/imgui_draw.cpp
   ${IMGUI}/imgui_widgets.cpp

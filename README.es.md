@@ -2,7 +2,7 @@
 
 [English](README.md) · [Français](README.fr.md) · **Español**
 
-Un plugin de BakkesMod para Rocket League que descarga todos los mapas de
+Un plugin de BakkesMod para Rocket League que descarga los mapas de
 [modifyapp.com](https://modifyapp.com/rocket-league/maps) e instala cada uno en su propia
 carpeta dentro de la carpeta `mods` del juego, donde el Workshop Map Loader los encuentra.
 
@@ -14,22 +14,24 @@ Por **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 [![DLeveryMaps en Rocket League](Website/assets/plugin.png)](https://dleverymaps.aidellm.com)
 
-*DLeveryMaps en el juego: pulsa **F4**, haz clic en **Download all maps** y luego haz doble clic en un mapa en **Show your maps** para jugarlo.*
+*DLeveryMaps en el juego: pulsa **F4**, haz clic en **Download next 50 maps** y luego haz doble clic en un mapa en **Show your maps** para jugarlo.*
 
 > El plugin está en inglés, así que los nombres de los botones se dejan en inglés más abajo.
 
 ## Funciones
 
-- Un solo botón, **Download all maps**: lee toda la lista de mapas y luego descarga y extrae cada mapa, 3 a la vez por defecto (hasta 10).
+- Un solo botón, **Download next 50 maps**: descarga los siguientes mapas en el orden que elijas (más descargados, mejor valorados, más nuevos, nombre, tamaño o creador), hasta 50 al día. Los mapas con una actualización van primero.
+- **Míralos antes** en **Maps to download**: los 50 siguientes están marcados. Desmarca los que no quieras y marca los que quieras.
+- **¿Solo un mapa?** Haz clic en **Download** junto a él, o pega su enlace de modifyapp.com en **Download one map** (consola: `dlm_download <enlace>`).
 - Vuelve a usarlo más tarde: los mapas que ya tienes se omiten y los que cambiaron en el sitio se actualizan.
 - Encuentra la carpeta `mods` por sí solo (ajuste del Workshop Map Loader, instalación de Steam o Epic), o la eliges con **Browse...**.
 - Evita el aviso «Ambiguous package name»: un mapa cuyo nombre de paquete ya está en uso no se instala, y las copias sobrantes se sacan del juego.
-- **Show your maps**: todos los mapas de tu carpeta mods con su imagen de vista previa. **Haz doble clic en un mapa para jugarlo en juego libre (freeplay).**
+- **Show your maps**: todos los mapas de tu carpeta mods con su imagen de vista previa. **Haz clic en Play (o doble clic en un mapa) para jugarlo en juego libre (freeplay).** Ordénalos por valoración, descargas, más jugados, favoritos, creador, fecha, tamaño o nombre.
 - **F4 abre DLeveryMaps** en cualquier momento del juego. Cambia la tecla (o desactívala) en la sección **Bind**.
 - Haz clic en el enlace de un mapa para copiarlo y enviarlo a un amigo (una burbuja lo confirma). Una columna **Creator** muestra quién hizo cada mapa.
 - **Favoritos**: haz clic en la estrella junto a un mapa (o clic derecho) y encuéntralo en la pestaña **Favorites**.
 - Clic derecho en un mapa para compartirlo, o **Delete & blacklist** para borrarlo y ponerlo en la lista negra con un clic.
-- **Show all maps on the site**: todos los mapas de modifyapp.com con su imagen, autor, tamaño en disco y estado.
+- **Show all maps on the site**: todos los mapas de modifyapp.com con su imagen, autor, valoración, descargas, versión, tamaño y estado.
 - **Delete selected** borra los mapas que no quieres y los pone en la lista negra, para que nunca se vuelvan a descargar.
 - Puedes seguir jugando mientras descarga. **Stop** cancela limpiamente.
 
@@ -40,7 +42,7 @@ Por **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 1. Abre **BakkesMod** (y Rocket League, si quieres).
 2. Abre la [página de DLeveryMaps en modifyapp.com](https://modifyapp.com/rocket-league/plugins/933) y haz clic en **Install**. Si el navegador pide abrir BakkesMod, acéptalo.
 3. O, en el juego: pulsa **F2**, ve a **Plugins > Plugin Manager**, escribe el ID del plugin `933` y haz clic en **Install**.
-4. Pulsa **F4** (o **F2** > **Plugins > DLeveryMaps**) y haz clic en **Download all maps**.
+4. Pulsa **F4** (o **F2** > **Plugins > DLeveryMaps**) y haz clic en **Download next 50 maps**.
 
 BakkesMod mantiene el plugin actualizado por ti.
 
@@ -64,7 +66,7 @@ copia el plugin en BakkesMod y lo activa por ti.
 ## Uso
 
 1. Comprueba la carpeta de instalación, **Install folder** (`...\rocketleague\TAGame\CookedPCConsole\mods`).
-2. Pulsa **Download all maps**.
+2. Pulsa **Download next 50 maps**.
 
 Comandos de consola: `dlm_scan`, `dlm_download_all`, `dlm_fix_duplicates`, `dlm_delete_duplicates`, `dlm_stop`,
 `dlm_delete <id> ...` (borrar y poner en la lista negra), `dlm_blacklist <id> ...`, `dlm_unblacklist <id> ...`.
@@ -74,11 +76,13 @@ El id es el número del enlace que se copia con clic derecho en el mapa (**Share
 ### Tus mapas
 
 **Show your maps** muestra todos los mapas de tu carpeta mods, incluso los que añadiste tú, con su imagen de vista
-previa (la de modifyapp.com, o una imagen dentro de la carpeta del mapa). La primera vez se lee la lista de mapas del sitio, lo que tarda unos segundos.
+previa (la de modifyapp.com, o una imagen dentro de la carpeta del mapa). Los títulos y los creadores vienen de la lista de mapas.
 
-- **Doble clic** en un mapa para jugarlo en juego libre (comando `load_workshop` de BakkesMod). Sal antes de las partidas en línea.
-- Columnas: imagen, **Map** (con su tamaño), **Map file** (el nombre real del archivo `.upk`/`.udk`, p. ej. `LethMinigolf3Final.upk`),
-  **Creator** (creador) y **Link** (enlace). El nombre del archivo suele ser más fácil de encontrar con **Search** que el título del sitio; haz clic para copiarlo. Haz clic en el enlace para copiarlo:
+- Haz clic en **Play**, o **doble clic** en un mapa, para jugarlo en juego libre (comando `load_workshop` de BakkesMod). Sal antes de las partidas en línea.
+- **Sort by** los ordena por nombre, valoración, descargas, más jugados, favoritos, creador, fecha o tamaño; vuelve a hacer clic en el mismo botón para invertir el orden.
+  **Most played** cuenta las veces que iniciaste un mapa desde DLeveryMaps.
+- Columnas: imagen, **Play**, **Map**, **Rating** (valoración), **Downloads** (descargas), **Played** (veces jugado), **Map file** (el nombre real del archivo `.upk`/`.udk`, p. ej. `LethMinigolf3Final.upk`),
+  **Creator** (creador), **Date** (fecha), **Size** (tamaño) y **Link** (enlace). El nombre del archivo suele ser más fácil de encontrar con **Search** que el título del sitio; haz clic para copiarlo. Haz clic en el enlace para copiarlo:
   una burbujita dice «Link copied!», listo para pegar a un amigo. Los creadores vienen de modifyapp.com.
 - Haz clic en la **estrella** para añadir un mapa a favoritos. La pestaña **Favorites** muestra solo esos mapas
   (guardados en `data\DLeveryMaps\favorites.txt`).
@@ -89,19 +93,28 @@ previa (la de modifyapp.com, o una imagen dentro de la carpeta del mapa). La pri
 
 Cuando un mapa se cuelga o no te gusta: clic derecho > **Delete & blacklist**. Se borra al instante y nunca se vuelve a descargar.
 
+### Mapas para descargar
+
+**Maps to download** muestra todos los mapas que puedes descargar, con los 50 siguientes marcados, en el orden elegido con **Sort by**.
+Desmarca los que no quieras, marca otros y haz clic en **Download next 50 maps**. **Refresh list** abre esta lista.
+El nombre del `.upk` aparece cuando el mapa está descargado.
+
 ### Todos los mapas del sitio
 
 Todos los mapas del sitio aparecen con su imagen de vista previa (desmarca **Pictures** para una lista compacta).
 Pasa el ratón sobre una imagen para verla más grande. **Search** busca por nombre o autor, y **Show** filtra la lista:
 todos, instalados, no instalados, en la lista negra, o con problemas (fallidos, sin descarga, duplicados).
-Tras el primer escaneo la lista se guarda y aparece al instante la próxima vez; **Scan site** la actualiza.
+Tras el primer escaneo la lista se guarda y aparece al instante la próxima vez; se actualiza al cargar el plugin, o con **Refresh list**.
+Cada mapa muestra su valoración, su número de descargas y su versión. **Sort by** ordena la lista
+por descargas, valoración, fecha, nombre, tamaño o creador; vuelve a hacer clic en el mismo botón para invertir el orden. **Download next 50 maps** también
+sigue este orden. **Haz doble clic en un mapa para descargarlo**, o selecciona mapas y haz clic en **Download selected**.
 
 ### Borrar y lista negra
 
 Haz clic en los mapas para seleccionarlos (Mayús+clic para un rango, **Select shown** selecciona todo lo que muestra el filtro), y luego:
 
 - **Delete selected...** borra sus carpetas de la carpeta mods. Con **Blacklist them** marcado (por defecto),
-  **Download all maps** nunca los vuelve a descargar.
+  **Download next 50 maps** nunca los vuelve a descargar.
 - **Blacklist selected** conserva los archivos pero detiene las descargas y actualizaciones de esos mapas.
 - **Remove from blacklist** deja que la próxima descarga los vuelva a traer.
 

@@ -1,12 +1,14 @@
-DLeveryMaps - every Rocket League workshop map, in one click
+DLeveryMaps - Rocket League workshop maps, 50 a day in one click
 By WeConnected - www.aidellm.com
 Website: DLeveryMaps.aidellm.com
 
-DLeveryMaps is a BakkesMod plugin that downloads every map listed on modifyapp.com and installs each one in its own folder of Rocket League's mods folder (TAGame\CookedPCConsole\mods). The Workshop Map Loader then shows them all, ready to play.
+DLeveryMaps is a BakkesMod plugin that downloads the maps of modifyapp.com and installs each one in its own folder of Rocket League's mods folder (TAGame\CookedPCConsole\mods). The Workshop Map Loader then shows them all, ready to play.
 
 How it works
-- Press F4 (or F2 > Plugins > DLeveryMaps) and press "Download all maps".
-- The plugin reads the whole map list from the site, then downloads and extracts the maps in the background, 3 at a time by default (up to 10). You can keep playing, and "Stop" cancels cleanly.
+- Press F4 (or F2 > Plugins > DLeveryMaps) and press "Download next 50 maps".
+- It gets the next maps in the order you choose (most downloaded, top rated, newest, name, size or creator), up to 50 a day, in the background. Maps with an update come first. You can keep playing, and "Stop" cancels cleanly.
+- See them first in "Maps to download": the next 50 are checked. Uncheck the ones you don't want, check the ones you want.
+- Just one map? Click "Download" next to it, or paste its modifyapp.com link in "Download one map".
 - Run it again whenever you like: maps you already have are skipped, and maps that changed on the site are updated.
 - The mods folder is found on its own (Workshop Map Loader setting, Steam or Epic install). You can change it with "Browse...".
 
@@ -14,12 +16,12 @@ No "Ambiguous package name" popups
 Several maps on the site are re-uploads of the same file, and two packages with the same name make Rocket League show an error at startup. DLeveryMaps never installs a map whose package name is already used. It moves extra copies out of the game, keeping folders you added yourself, and can delete them for good when you ask.
 
 Every map, your choice
-- "Show your maps" lists the maps in your mods folder with their preview pictures. Double-click one to play it in freeplay. A "Map file" column shows each map's real .upk file name (e.g. LethMinigolf3Final.upk), easier to find with Search.
+- "Show your maps" lists the maps in your mods folder with their preview pictures. Click Play (or double-click a map) to play it in freeplay. Sort them by rating, downloads, most played, favorites, creator, date, size or name. A "Map file" column shows each map's real .upk file name (e.g. LethMinigolf3Final.upk), easier to find with Search.
 - F4 opens DLeveryMaps anywhere in game. Change the key or turn it off in the Bind section.
 - See who created each map, click a map's link to copy it for a friend, and star your favorites (Favorites tab).
 - Right-click a map to share it, or "Delete & blacklist" it in one click when it crashes or you don't like it.
-- "Show all maps on the site" lists every map on modifyapp.com with its picture, author, size on disk and status.
-- Select the maps you don't want and press "Delete selected". They are blacklisted, so "Download all maps" never brings them back. "Remove from blacklist" undoes it.
+- "Show all maps on the site" lists every map on modifyapp.com with its picture, author, rating, downloads, version, size and status. Sort it by downloads, rating, date, name, size or creator (click again to reverse). Double-click a map to download it, or select maps and press "Download selected".
+- Select the maps you don't want and press "Delete selected". They are blacklisted, so they are never downloaded again. "Remove from blacklist" undoes it.
 
 Good to know
 - bakkesplugins.com moved to modifyapp.com in December 2026: use version 1.7.0 or later. Maps you already have are recognized, and your favorites and blacklist are kept.
@@ -30,7 +32,7 @@ Good to know
 Install
 - With BakkesMod running, click "Install" on this page. BakkesMod installs the plugin and keeps it up to date.
 - Or, in game: press F2, go to Plugins > Plugin Manager, enter the plugin ID 933 and click "Install".
-- Then press F4 (or F2 > Plugins > DLeveryMaps) and press "Download all maps".
+- Then press F4 (or F2 > Plugins > DLeveryMaps) and press "Download next 50 maps".
 Other ways (by hand, or an optional Windows installer) are on DLeveryMaps.aidellm.com.
 
 Maps are made by their authors and hosted on modifyapp.com. DLeveryMaps only downloads them for you.
