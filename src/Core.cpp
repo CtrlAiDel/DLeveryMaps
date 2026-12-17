@@ -174,7 +174,7 @@ bool OpenGet(const std::string& url, HttpResult& r, Handle& ses, Handle& con, Ha
 	std::wstring path(uc.lpszUrlPath, uc.dwUrlPathLength + uc.dwExtraInfoLength);
 	if (path.empty()) path = L"/";
 
-	ses.h = WinHttpOpen(L"DLeveryMaps/1.7",
+	ses.h = WinHttpOpen(L"DLeveryMaps/1.8",
 	                    WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
 	if (!ses.h) { r.error = WinErr("WinHttpOpen"); return false; }
 	WinHttpSetTimeouts(ses.h, 15000, 15000, 30000, 60000);
@@ -406,57 +406,134 @@ std::string MapPageUrl(int id)
 	return std::string(kSiteRoot) + "/rocket-league/maps/" + std::to_string(SiteId(id)); // redirects to the full address
 }
 
-bool ParseMapList(const std::string& json, std::vector<MapEntry>& out, int& total)
+bool ParseMapList(const std::string& json, MapList& out)
 {
 	Json doc;
-	if (!JsonReader(json).Read(doc) || doc["items"].type != Json::Array || doc["total"].type != Json::Number) return false;
-	total = (int)doc["total"].number;
-	for (auto& it : doc["items"].items) {
+	if (!JsonReader(json).Read(doc) || (int)doc["format"].number != 1 || doc["maps"].type != Json::Array) return false;
+	out.generated = doc["generated"].text.substr(0, 20);
+	out.dailyLimit = (int)doc["dailyLimit"].number;
+	for (auto& it : doc["maps"].items) {
 		int site = (int)it["id"].number;
-		if (site <= kSiteIdOffset || it["contentType"].text != "map") continue;
+		if (site <= kSiteIdOffset) continue;
 		MapEntry m;
 		m.id = MapId(site);
-		m.publicId = it["publicId"].text;
-		for (char c : m.publicId)
-			if (!std::isalnum((unsigned char)c)) { m.publicId.clear(); break; } // it goes into an address
-		if (m.publicId.empty()) continue;
-		m.title = Trim(it["name"].text);
+		m.title = Trim(it["title"].text);
 		if (m.title.empty()) m.title = "Map " + std::to_string(m.id);
-		m.author = Trim(it["creditName"].text);
-		if (m.author.empty()) m.author = Trim(it["owner"]["name"].text);
-		if (it["bannerUrl"].text.rfind("https://", 0) == 0) m.image = it["bannerUrl"].text;
-		m.updated = it["updatedAt"].text;
-		out.push_back(std::move(m));
+		m.author = Trim(it["author"].text);
+		// Pictures and files come from modifyapp.com only, whatever the list says.
+		if (it["image"].text.rfind("https://cdn.modifyapp.com/", 0) == 0) m.image = it["image"].text;
+		const std::string& file = it["file"].text;
+		if (!file.empty() && std::all_of(file.begin(), file.end(), [](char c) { return std::isalnum((unsigned char)c) != 0; }))
+			m.url = std::string(kSiteRoot) + "/api/v2/files/" + file + "/download";
+		m.key = Lower(it["key"].text);
+		m.version = Trim(it["version"].text);
+		m.released = it["released"].text;
+		m.zipBytes = (uint64_t)std::max(0.0, it["size"].number);
+		m.downloads = (uint64_t)std::max(0.0, it["downloads"].number);
+		m.votes = std::max(0, (int)it["votes"].number);
+		if (m.votes) m.rating = std::min(5.0, std::max(0.0, it["rating"].number));
+		out.maps.push_back(std::move(m));
 	}
-	return true;
+	return !out.maps.empty();
 }
 
-bool ParseMapDetails(const std::string& json, MapEntry& out)
+const MapEntry* FindMap(const std::string& link, const std::vector<MapEntry>& maps, std::string& why)
 {
-	Json doc;
-	if (!JsonReader(json).Read(doc) || doc["releases"].type != Json::Array) return false;
-	out.url.clear();
-	out.released.clear();
-	// The archive of the newest release that has one.
-	for (auto& rel : doc["releases"].items) {
-		const std::string& date = rel["submittedAt"].text;
-		if (!out.url.empty() && date <= out.released) continue;
-		for (auto& f : rel["files"].items) {
-			std::string low = Lower(f["fileName"].text);
-			auto ends = [&](const char* ext) {
-				size_t n = std::strlen(ext);
-				return low.size() > n && low.compare(low.size() - n, n, ext) == 0;
-			};
-			std::string url = f["downloadUrl"].text;
-			if (!url.empty() && url[0] == '/') url = kSiteRoot + url;
-			if (!(ends(".zip") || ends(".rar") || ends(".7z")) || url.rfind("https://", 0) != 0) continue;
-			out.url = url;
-			out.released = date;
-			break;
+	std::string s = Lower(Trim(link));
+	s = s.substr(0, s.find_first_of("?# \t\r\n"));
+	while (!s.empty() && s.back() == '/') s.pop_back();
+	why.clear();
+	if (s.empty()) { why = "Paste a map link first."; return nullptr; }
+
+	bool newSite = false;
+	if (s.find_first_of("/.") != std::string::npos) {
+		size_t p = s.find("://");
+		if (p != std::string::npos) s.erase(0, p + 3);
+		if (s.rfind("www.", 0) == 0) s.erase(0, 4);
+		const std::string modify = "modifyapp.com/rocket-league/maps/", old = "bakkesplugins.com/maps/";
+		newSite = s.rfind(modify, 0) == 0;
+		if (!newSite && s.rfind(old, 0) != 0) {
+			why = "This is not a Rocket League map link from modifyapp.com.";
+			return nullptr;
 		}
+		s.erase(0, newSite ? modify.size() : old.size());
+		if (!newSite && s.rfind("view/", 0) == 0) s.erase(0, 5);
+		s = s.substr(0, s.find('/'));
 	}
-	out.detailed = true;
-	return true;
+	// <number>, <key> or <key>-<name>. A key can be made of digits only, so it is tried first.
+	std::string code = s.substr(0, s.find('-'));
+	for (auto& m : maps)
+		if (!code.empty() && m.key == code) return &m;
+	if (!s.empty() && s.size() < 9 && s.find_first_not_of("0123456789") == std::string::npos) {
+		int n = std::atoi(s.c_str());
+		if (!newSite || n > kSiteIdOffset) // small numbers are plugins there
+			for (auto& m : maps)
+				if (m.id == MapId(n)) return &m;
+	}
+	why = "This map is not in the list yet. Click \"Refresh list\", or try again in a few days.";
+	return nullptr;
+}
+
+bool ComesFirst(const MapEntry& a, const MapEntry& b, Order order, bool reverse)
+{
+	auto unknown = [order](const MapEntry& m) {
+		return order == Order::Rating ? m.votes == 0 : order == Order::Newest ? m.released.empty() : order == Order::Size ? m.zipBytes == 0 : order == Order::Creator && m.author.empty();
+	};
+	if (unknown(a) != unknown(b)) return unknown(b);
+	if (reverse) return ComesFirst(b, a, order);
+	// A few votes say little: pull the average toward 3.5 as if three more people had voted that.
+	auto score = [](const MapEntry& m) { return (m.rating * m.votes + 3.5 * 3) / (m.votes + 3); };
+	if (order == Order::Rating && score(a) != score(b)) return score(a) > score(b);
+	if (order == Order::Newest && a.released != b.released) return a.released > b.released;
+	if (order == Order::Size && a.zipBytes != b.zipBytes) return a.zipBytes > b.zipBytes;
+	if (order == Order::Creator) {
+		std::string x = Lower(a.author), y = Lower(b.author);
+		if (x != y) return x < y;
+	}
+	if (order != Order::Name && a.downloads != b.downloads) return a.downloads > b.downloads;
+	std::string x = Lower(a.title), y = Lower(b.title);
+	return x != y ? x < y : a.id < b.id;
+}
+
+bool LocalComesFirst(const LocalKey& a, const LocalKey& b, LocalOrder order, bool reverse)
+{
+	switch (order) {
+	case LocalOrder::Played:
+		if (a.plays != b.plays) return reverse ? a.plays < b.plays : a.plays > b.plays;
+		break;
+	case LocalOrder::Favorites:
+		if (a.favorite != b.favorite) return reverse ? b.favorite : a.favorite;
+		break;
+	case LocalOrder::Rating:
+	case LocalOrder::Downloads:
+	case LocalOrder::Newest:
+		if (a.onSite != b.onSite) return a.onSite; // the site knows nothing about the others
+		return ComesFirst(a.map, b.map, order == LocalOrder::Rating ? Order::Rating : order == LocalOrder::Newest ? Order::Newest : Order::Downloads, reverse);
+	case LocalOrder::Creator: return ComesFirst(a.map, b.map, Order::Creator, reverse);
+	case LocalOrder::Size: return ComesFirst(a.map, b.map, Order::Size, reverse);
+	case LocalOrder::Name: return ComesFirst(a.map, b.map, Order::Name, reverse);
+	}
+	return ComesFirst(a.map, b.map, Order::Name);
+}
+
+bool CanDownload(MapState s) { return s == MapState::Pending || s == MapState::Failed || s == MapState::Update; }
+
+std::set<int> PickNext(const std::vector<MapEntry>& maps, Order order, bool reverse, int count, bool updates,
+                       const std::set<int>& skip, const std::set<int>& extra)
+{
+	std::vector<const MapEntry*> list;
+	for (auto& m : maps)
+		if (CanDownload(m.state) && !skip.count(m.id) && (updates || m.state != MapState::Update || extra.count(m.id))) list.push_back(&m);
+	std::sort(list.begin(), list.end(), [&](const MapEntry* a, const MapEntry* b) {
+		const bool ea = extra.count(a->id) > 0, eb = extra.count(b->id) > 0;
+		if (ea != eb) return ea;
+		const bool ua = a->state == MapState::Update, ub = b->state == MapState::Update;
+		return ua != ub ? ua : ComesFirst(*a, *b, order, reverse);
+	});
+	std::set<int> out;
+	for (auto* m : list)
+		if ((int)out.size() < count || extra.count(m->id)) out.insert(m->id);
+	return out;
 }
 
 // ---------------------------------------------------------------- files
@@ -542,7 +619,18 @@ bool ExtractZip(const fs::path& zip, const fs::path& destDir, std::string& err)
 		err = "Unzip failed (exit " + std::to_string(code) + ")" + (msg.empty() ? "" : ": " + msg);
 	}
 	fs::remove(logPath, ec);
-	return code == 0;
+	if (code == 0) return true;
+
+	// tar.exe cannot read every zip (Deflate64): start over with our own reader.
+	fs::remove_all(destDir, ec);
+	fs::create_directories(destDir, ec);
+	std::string why;
+	if (ExtractZipBuiltIn(zip, destDir, why)) {
+		err.clear();
+		return true;
+	}
+	err = "Unzip failed: " + why;
+	return false;
 }
 
 namespace {
@@ -754,7 +842,9 @@ static std::optional<uint64_t> FolderSize(const fs::path& dir)
 static const wchar_t* kManifest = L".dleverymaps.tsv";
 static const wchar_t* kTempDir = L".dleverymaps_tmp";
 static const wchar_t* kBlacklist = L"blacklist.txt"; // in the data folder
-static const wchar_t* kCatalog = L"maps.tsv";        // the last scan, in the data folder
+static const wchar_t* kCatalog = L"maps.json";       // copy of the last list, in the data folder
+static const wchar_t* kVersions = L"versions.tsv";   // versions installed, in the data folder
+static const wchar_t* kToday = L"today.txt";         // downloads of the day, in the data folder
 // Manifest folder value for a map skipped because its package name is taken: "=DUP:<folder it duplicates>".
 static const std::string kDupPrefix = "=DUP:";
 static bool IsDupRow(const std::string& folder) { return folder.rfind(kDupPrefix, 0) == 0; }
@@ -799,7 +889,40 @@ fs::path Manager::GetModsFolder()
 }
 
 void Manager::StartScan() { Start(Job::Scan); }
-void Manager::StartDownloadAll() { Start(Job::Download); }
+void Manager::StartDownloadNext()
+{
+	if (busy_) return;
+	jobIds_.clear();
+	Start(Job::Download);
+}
+
+void Manager::StartDownload(const std::vector<int>& ids)
+{
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		waiting_.insert(ids.begin(), ids.end());
+	}
+	StartWaiting();
+}
+
+void Manager::StartWaiting()
+{
+	if (busy_) return; // a running download takes them itself when it is done
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		if (waiting_.empty()) return;
+		jobIds_.assign(waiting_.begin(), waiting_.end());
+		waiting_.clear();
+	}
+	Start(Job::Download);
+}
+
+void Manager::Cancel()
+{
+	cancel_ = true;
+	std::lock_guard<std::mutex> lk(mtx_);
+	waiting_.clear();
+}
 void Manager::StartFixDuplicates() { Start(Job::FixDuplicates); }
 void Manager::StartDeleteDuplicates() { Start(Job::DeleteDuplicates); }
 
@@ -841,6 +964,16 @@ void Manager::SetDataFolder(const fs::path& p)
 		data_ = p;
 	}
 	LoadBlacklist(); // the saved map list is read by the next job, off the game thread
+	LoadToday();
+	std::map<int, std::string> versions;
+	std::ifstream in(p / kVersions);
+	std::string line;
+	while (in && std::getline(in, line)) {
+		size_t tab = line.find('\t');
+		if (tab != std::string::npos) versions[std::atoi(line.c_str())] = Trim(line.substr(tab + 1));
+	}
+	std::lock_guard<std::mutex> lk(mtx_);
+	versions_ = std::move(versions);
 }
 
 void Manager::LoadBlacklist()
@@ -885,29 +1018,40 @@ static std::string NoTabs(std::string s)
 	return s;
 }
 
-void Manager::SaveCatalog()
+static std::string LocalDay()
 {
-	std::vector<MapEntry> maps;
-	fs::path dir;
-	{
-		std::lock_guard<std::mutex> lk(mtx_);
-		maps = maps_;
-		dir = data_;
-	}
-	if (dir.empty() || maps.empty()) return;
+	SYSTEMTIME t;
+	GetLocalTime(&t);
+	char buf[16];
+	snprintf(buf, sizeof(buf), "%04d-%02d-%02d", t.wYear, t.wMonth, t.wDay);
+	return buf;
+}
+
+void Manager::LoadToday()
+{
+	std::lock_guard<std::mutex> lk(mtx_);
+	std::ifstream in(data_ / kToday);
+	day_.clear();
+	today_ = 0;
+	if (!(in >> day_ >> today_) || today_ < 0) today_ = 0;
+}
+
+int Manager::LeftToday()
+{
+	std::lock_guard<std::mutex> lk(mtx_);
+	return day_ == LocalDay() ? std::max(0, dailyLimit_ - today_) : dailyLimit_;
+}
+
+void Manager::CountDownload()
+{
+	std::lock_guard<std::mutex> lk(mtx_);
+	std::string day = LocalDay();
+	if (day_ != day) { day_ = day; today_ = 0; }
+	++today_;
+	if (data_.empty()) return;
 	std::error_code ec;
-	fs::create_directories(dir, ec);
-	fs::path tmp = dir / L"maps.tsv.tmp";
-	{
-		std::ofstream out(tmp, std::ios::trunc | std::ios::binary);
-		for (auto& m : maps)
-			out << m.id << '\t' << NoTabs(m.title) << '\t' << m.url << '\t' << NoTabs(m.folder) << '\t' << m.image << '\t'
-			    << NoTabs(m.author) << '\t' << m.publicId << '\t' << m.updated << '\t' << m.released << '\t'
-			    << (m.detailed ? 1 : 0) << '\n';
-		if (!out) return;
-	}
-	fs::remove(dir / kCatalog, ec);
-	fs::rename(tmp, dir / kCatalog, ec);
+	fs::create_directories(data_, ec);
+	std::ofstream(data_ / kToday, std::ios::trunc) << day_ << ' ' << today_ << '\n';
 }
 
 void Manager::LoadCatalog()
@@ -918,46 +1062,50 @@ void Manager::LoadCatalog()
 		if (!maps_.empty() || data_.empty()) return;
 		dir = data_;
 	}
-	std::ifstream in(dir / kCatalog);
-	std::vector<MapEntry> maps;
-	std::string line;
-	while (in && std::getline(in, line)) {
-		if (!line.empty() && line.back() == '\r') line.pop_back();
-		std::vector<std::string> f;
-		std::istringstream ls(line);
-		for (std::string x; std::getline(ls, x, '\t');) f.push_back(x);
-		if (f.size() < 4) continue;
-		MapEntry m;
-		m.id = std::atoi(f[0].c_str());
-		m.title = f[1];
-		m.url = f[2];
-		m.folder = f[3];
-		if (f.size() > 4) m.image = f[4];
-		if (f.size() > 5) m.author = f[5];
-		if (f.size() > 9) {
-			m.publicId = f[6];
-			m.updated = f[7];
-			m.released = f[8];
-			m.detailed = f[9] == "1";
-		} else {
-			m.detailed = true; // saved by a version that read bakkesplugins.com, links included
-		}
-		if (m.id > 0 && !m.folder.empty()) maps.push_back(std::move(m));
-	}
-	if (maps.empty()) return;
+	std::ifstream in(dir / kCatalog, std::ios::binary);
+	if (!in) return;
+	std::stringstream ss;
+	ss << in.rdbuf();
+	MapList list;
+	if (ParseMapList(ss.str(), list)) UseList(std::move(list));
+}
+
+void Manager::UseList(MapList list)
+{
+	auto& found = list.maps;
+	std::sort(found.begin(), found.end(), [](const MapEntry& a, const MapEntry& b) { return ComesFirst(a, b, Order::Name); });
+
+	// Folder names: keep the one recorded for maps installed before, then make the rest unique.
 	LoadManifest();
-	size_t count = maps.size();
+	std::map<int, ManifestRow> manifest;
 	{
 		std::lock_guard<std::mutex> lk(mtx_);
-		for (auto& m : maps) {
-			auto it = manifest_.find(m.id);
-			if (it != manifest_.end() && !IsDupRow(it->second.folder)) m.folder = it->second.folder;
+		manifest = manifest_;
+	}
+	std::set<std::string> used;
+	for (auto& m : found) {
+		auto it = manifest.find(m.id);
+		if (it != manifest.end() && !IsDupRow(it->second.folder)) {
+			m.folder = it->second.folder;
+			used.insert(Lower(m.folder));
 		}
-		if (!maps_.empty()) return;
-		maps_ = std::move(maps);
+	}
+	for (auto& m : found) {
+		if (!m.folder.empty()) continue;
+		std::string base = SanitizeFolderName(m.title);
+		if (base.empty()) base = "Map " + std::to_string(m.id);
+		std::string name = base;
+		if (used.count(Lower(name))) name = base + " (" + std::to_string(m.id) + ")";
+		m.folder = name;
+		used.insert(Lower(name));
+	}
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		maps_ = std::move(found);
+		listDate_ = list.generated;
+		if (list.dailyLimit > 0) dailyLimit_ = std::min(list.dailyLimit, 100);
 	}
 	RefreshStates();
-	Log(false, "Map list from the last scan loaded (" + std::to_string(count) + " maps). \"Scan site\" refreshes it.");
 }
 
 void Manager::Start(Job job)
@@ -985,6 +1133,10 @@ Snapshot Manager::GetSnapshot()
 	s.scanned = scanned_ || !maps_.empty();
 	s.fromCache = !scanned_ && !maps_.empty();
 	s.sessionBytes = sessionBytes_;
+	s.listDate = listDate_;
+	s.waiting = waiting_;
+	s.dailyLimit = dailyLimit_;
+	s.today = day_ == LocalDay() ? today_ : 0;
 	s.blacklisted = blacklist_.size();
 	s.local = local_;
 	s.localScanned = localScanned_;
@@ -1059,22 +1211,23 @@ bool Manager::SameFile(const std::string& recordedUrl, const MapEntry& m)
 	if (recordedUrl.rfind("https://cdn.bakkesplugins.com/", 0) == 0) {
 		// Installed before the move to modifyapp.com: the links differ but the files are the same, unless the
 		// map changed since. The first version of this plugin came out that day, so no install is older.
-		return (m.detailed ? m.released : m.updated) < std::string("2026-12-10");
+		return m.released < std::string("2026-12-10");
 	}
-	return !m.detailed; // not read yet: nothing says it changed
+	return false;
 }
 
 void Manager::RefreshStates()
 {
 	std::vector<MapEntry> maps;
 	std::map<int, ManifestRow> manifest;
-	std::map<int, std::string> blacklist;
+	std::map<int, std::string> blacklist, versions;
 	fs::path mods;
 	{
 		std::lock_guard<std::mutex> lk(mtx_);
 		maps = maps_;
 		manifest = manifest_;
 		blacklist = blacklist_;
+		versions = versions_;
 		mods = mods_;
 	}
 	for (auto& m : maps) {
@@ -1083,12 +1236,14 @@ void Manager::RefreshStates()
 		std::optional<uint64_t> size;
 		if (!mods.empty() && !m.folder.empty()) size = FolderSize(mods / U8Path(m.folder));
 		m.diskBytes = size.value_or(0);
+		auto ver = versions.find(m.id);
+		m.installedVersion = size && ver != versions.end() ? ver->second : std::string();
 		if (blacklist.count(m.id)) {
 			m.state = MapState::Blacklisted;
 			if (size) m.error = "still in the mods folder";
 			continue;
 		}
-		if (m.detailed && m.url.empty()) { m.state = MapState::NoDownload; continue; }
+		if (m.url.empty()) { m.state = size ? MapState::Installed : MapState::NoDownload; continue; }
 		auto dup = manifest.find(m.id);
 		if (dup != manifest.end() && IsDupRow(dup->second.folder) && SameFile(dup->second.url, m)) {
 			m.state = MapState::Duplicate;
@@ -1105,15 +1260,10 @@ void Manager::RefreshStates()
 	maps_ = std::move(maps);
 }
 
-void Manager::RefreshOldList()
+void Manager::ScanOnce()
 {
-	if (autoScanned_ || cancel_) return;
+	if (autoScanned_ || scanned_ || cancel_) return;
 	autoScanned_ = true;
-	{
-		std::lock_guard<std::mutex> lk(mtx_);
-		for (auto& m : maps_)
-			if (!m.publicId.empty()) return;
-	}
 	try {
 		if (Scan()) BuildLocal();
 	} catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
@@ -1134,7 +1284,20 @@ void Manager::Run(Job job)
 			RefreshStates();
 		} else {
 			if (!scanned_ || !download) ok = Scan();
+			if (download && !ok && !cancel_) { // the saved list does the job too
+				std::lock_guard<std::mutex> lk(mtx_);
+				ok = !maps_.empty();
+			}
 			if (download && ok && !cancel_) Download();
+			while (download && ok && !cancel_) { // maps clicked in the meantime
+				{
+					std::lock_guard<std::mutex> lk(mtx_);
+					if (waiting_.empty()) break;
+					jobIds_.assign(waiting_.begin(), waiting_.end());
+					waiting_.clear();
+				}
+				Download();
+			}
 		}
 	} catch (const std::exception& e) {
 		Log(true, std::string("Unexpected error: ") + e.what());
@@ -1144,7 +1307,7 @@ void Manager::Run(Job job)
 			if (job == Job::DeleteMaps) DeleteMaps();
 			else if (job == Job::Blacklist) ChangeBlacklist();
 			BuildLocal();
-			if (job == Job::Local) RefreshOldList();
+			if (job == Job::Local) ScanOnce();
 			if (job == Job::Local) {
 				std::lock_guard<std::mutex> lk(mtx_);
 				status_ = std::to_string(local_.size()) + " maps in your mods folder.";
@@ -1163,7 +1326,7 @@ void Manager::Run(Job job)
 	}
 	try { BuildLocal(); } catch (const std::exception& e) { Log(true, std::string("Unexpected error: ") + e.what()); }
 	if (job == Job::FixDuplicates) {
-		RefreshOldList(); // this job runs when the plugin loads
+		ScanOnce(); // this job runs when the plugin loads
 		std::string msg = moved ? "Moved " + std::to_string(moved) + " duplicate map folders to " + PathToU8(DuplicatesFolder())
 		                        : "No duplicate package names in the mods folder.";
 		SetStatus(msg);
@@ -1194,7 +1357,7 @@ void Manager::Run(Job job)
 	if (cancel_) s << "Stopped. ";
 	if (download)
 		s << done << " installed now, " << installed << " already there, " << failed << " failed, " << dups
-		  << " duplicates skipped, " << black << " blacklisted, " << none << " without download";
+		  << " duplicates skipped. " << LeftToday() << " more maps allowed today";
 	else
 		s << installed << " installed, " << pending << " to download, " << update << " updates, " << none
 		  << " without download";
@@ -1205,118 +1368,56 @@ void Manager::Run(Job job)
 	if (onFinished) onFinished(s.str());
 }
 
-std::string Manager::SiteGet(const std::string& url, HttpResult& r)
-{
-	std::string body;
-	for (int attempt = 0; attempt < 3 && !cancel_; ++attempt) {
-		r = HttpResult{};
-		body = HttpGetString(url, r, &cancel_);
-		if (r.error.empty() || r.cancelled || r.status == 404) break;
-		if (r.retryAfter > 600) break; // told to stay away for long: give up, the user can try again later
-		if (r.retryAfter) // the next request waits for it
-			Log(false, "modifyapp.com asked to slow down: waiting " + std::to_string(r.retryAfter) + " seconds.");
-		else
-			for (int w = 0; w < 15 * (attempt + 1) && !cancel_; ++w) std::this_thread::sleep_for(std::chrono::milliseconds(100));
-	}
-	if (r.retryAfter && !r.error.empty())
-		r.error = "the site's request limit is reached, try again in " + std::to_string(r.retryAfter / 60 + 1) + " minutes";
-	return body;
-}
-
-bool Manager::ReadDetails(MapEntry& m, HttpResult& r)
-{
-	std::string json = SiteGet(std::string(kSiteRoot) + "/api/v2/mods/" + m.publicId, r);
-	if (r.error.empty() && !cancel_ && !ParseMapDetails(json, m)) r.error = "the site's answer could not be read";
-	return r.error.empty() && !cancel_;
-}
-
 bool Manager::Scan()
 {
-	// The list comes 60 maps at a time. Download links are read later, only for the maps that need them.
-	const int kPageSize = 60;
-	std::vector<MapEntry> found;
-	std::set<int> seen;
-	int total = 0;
-	for (int page = 1; page == 1 || (page - 1) * kPageSize < total; ++page) {
-		SetStatus("Reading the map list (page " + std::to_string(page) +
-		          (total ? " of " + std::to_string((total + kPageSize - 1) / kPageSize) : "") + ")...");
-		HttpResult r;
-		std::string json = SiteGet(std::string(kSiteRoot) + "/api/v2/games/rocket-league/mods?type=map&sort=newest&pageSize=" +
-		                               std::to_string(kPageSize) + "&page=" + std::to_string(page), r);
-		if (cancel_) return false;
-		std::vector<MapEntry> cards;
-		if (r.error.empty() && !ParseMapList(json, cards, total)) r.error = "the site's answer could not be read";
-		if (!r.error.empty()) { Log(true, "Cannot read the map list on modifyapp.com: " + r.error); return false; }
-		for (auto& m : cards)
-			if (seen.insert(m.id).second) found.push_back(std::move(m));
-	}
-	if (found.empty()) { Log(true, "modifyapp.com returned an empty map list."); return false; }
-	Log(false, "Found " + std::to_string(found.size()) + " maps on modifyapp.com.");
-
-	// Keep the links read before for maps that did not change since.
-	LoadManifest();
-	std::vector<size_t> check;
-	{
-		std::lock_guard<std::mutex> lk(mtx_);
-		std::map<int, const MapEntry*> before;
-		for (auto& m : maps_) before[m.id] = &m;
-		for (size_t i = 0; i < found.size(); ++i) {
-			auto& m = found[i];
-			auto b = before.find(m.id);
-			if (b != before.end() && b->second->detailed && !b->second->publicId.empty() && b->second->updated == m.updated) {
-				m.url = b->second->url;
-				m.released = b->second->released;
-				m.detailed = true;
-			}
-			// Installed and changed on the site: is there a new file, or only a new description?
-			auto row = manifest_.find(m.id);
-			bool old = row != manifest_.end() && row->second.url.rfind("https://cdn.bakkesplugins.com/", 0) == 0;
-			if (row != manifest_.end() && !m.detailed && !(old && SameFile(row->second.url, m))) check.push_back(i);
-		}
-	}
-	for (size_t k = 0; k < check.size() && !cancel_; ++k) {
-		SetStatus("Checking for updates: " + std::to_string(k + 1) + " / " + std::to_string(check.size()));
-		HttpResult r;
-		if (ReadDetails(found[check[k]], r) || cancel_) continue;
-		Log(true, found[check[k]].title + ": " + r.error);
-		if (r.retryAfter) break;
+	SetStatus("Reading the map list...");
+	HttpResult r;
+	std::string json;
+	for (int attempt = 0; attempt < 3 && !cancel_; ++attempt) {
+		r = HttpResult{};
+		json = HttpGetString(listUrl_, r, &cancel_);
+		if (r.error.empty() || r.cancelled || r.status == 404) break;
+		for (int w = 0; w < 15 * (attempt + 1) && !cancel_; ++w) std::this_thread::sleep_for(std::chrono::milliseconds(100));
 	}
 	if (cancel_) return false;
-
-	std::sort(found.begin(), found.end(), [](const MapEntry& a, const MapEntry& b) {
-		return Lower(a.title) < Lower(b.title);
-	});
-
-	// Folder names: keep the one recorded for maps installed before, then make the rest unique.
-	std::map<int, ManifestRow> manifest;
+	MapList list;
+	if (r.error.empty() && !ParseMapList(json, list)) r.error = "the file could not be read";
+	if (!r.error.empty()) {
+		bool have;
+		{
+			std::lock_guard<std::mutex> lk(mtx_);
+			have = !maps_.empty();
+		}
+		Log(true, "Cannot get the map list from DLeveryMaps.aidellm.com: " + r.error + "." +
+		              (have ? " Using the last one saved." : " Try \"Refresh list\" again later."));
+		return false;
+	}
+	size_t count = list.maps.size();
+	std::string date = list.generated.substr(0, 10);
+	UseList(std::move(list));
+	fs::path dir;
 	{
 		std::lock_guard<std::mutex> lk(mtx_);
-		manifest = manifest_;
+		scanned_ = true;
+		dir = data_;
 	}
-	std::set<std::string> used;
-	for (auto& m : found) {
-		auto it = manifest.find(m.id);
-		if (it != manifest.end() && !IsDupRow(it->second.folder)) {
-			m.folder = it->second.folder;
-			used.insert(Lower(m.folder));
+	Log(false, "Map list of " + date + ": " + std::to_string(count) + " maps.");
+	if (!dir.empty()) {
+		std::error_code ec;
+		fs::create_directories(dir, ec);
+		fs::path tmp = dir / L"maps.json.tmp";
+		bool saved;
+		{
+			std::ofstream out(tmp, std::ios::trunc | std::ios::binary);
+			out << json;
+			saved = out.good();
+		}
+		if (saved) {
+			fs::remove(dir / kCatalog, ec);
+			fs::rename(tmp, dir / kCatalog, ec);
+			fs::remove(dir / L"maps.tsv", ec); // the list of older versions
 		}
 	}
-	for (auto& m : found) {
-		if (!m.folder.empty()) continue;
-		std::string base = SanitizeFolderName(m.title);
-		if (base.empty()) base = "Map " + std::to_string(m.id);
-		std::string name = base;
-		if (used.count(Lower(name))) name = base + " (" + std::to_string(m.id) + ")";
-		m.folder = name;
-		used.insert(Lower(name));
-	}
-	{
-		std::lock_guard<std::mutex> lk(mtx_);
-		maps_ = std::move(found);
-		scanned_ = true;
-	}
-	RefreshStates();
-	SaveCatalog();
 	return true;
 }
 
@@ -1335,28 +1436,52 @@ void Manager::Download()
 	}
 	LoadManifest();
 	if (FixDuplicates() > 0) LoadManifest();
+	std::set<int> done;
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		for (auto& m : maps_)
+			if (m.state == MapState::Done) done.insert(m.id);
+	}
 	RefreshStates();
+	{
+		std::lock_guard<std::mutex> lk(mtx_);
+		for (auto& m : maps_)
+			if (m.state == MapState::Installed && done.count(m.id)) m.state = MapState::Done;
+	}
 	{
 		auto index = IndexPackages();
 		std::lock_guard<std::mutex> lk(installMtx_);
 		packages_ = std::move(index);
 	}
 
+	const int left = LeftToday();
 	std::vector<size_t> queue;
+	size_t wanted = 0;
 	{
 		std::lock_guard<std::mutex> lk(mtx_);
+		const bool chosen = !jobIds_.empty();
+		std::set<int> ids(jobIds_.begin(), jobIds_.end());
 		for (size_t i = 0; i < maps_.size(); ++i) {
 			auto& m = maps_[i];
-			if (!onlyIds_.empty() && std::find(onlyIds_.begin(), onlyIds_.end(), m.id) == onlyIds_.end()) continue;
+			if (chosen && !ids.count(m.id)) continue;
 			if (m.state == MapState::Pending || m.state == MapState::Failed ||
-			    (m.state == MapState::Update && updateInstalled_)) {
-				m.state = MapState::Queued;
+			    (m.state == MapState::Update && (updateInstalled_ || chosen)))
 				queue.push_back(i);
-			}
 		}
+		const Order order = order_;
+		const bool reverse = reverse_;
+		std::sort(queue.begin(), queue.end(), [&](size_t a, size_t b) {
+			bool ua = maps_[a].state == MapState::Update, ub = maps_[b].state == MapState::Update;
+			return ua != ub ? ua : ComesFirst(maps_[a], maps_[b], order, reverse);
+		});
+		wanted = queue.size();
+		if ((int)queue.size() > left) queue.resize(left);
+		for (size_t i : queue) maps_[i].state = MapState::Queued;
 	}
-	if (queue.empty()) { Log(false, "Every available map is already installed."); return; }
-	Log(false, "Downloading " + std::to_string(queue.size()) + " maps into " + PathToU8(mods));
+	if (!wanted) { Log(false, jobIds_.empty() ? "Every available map is already installed." : "Nothing to download in this selection."); return; }
+	if (queue.empty()) { Log(false, "Today's maps are all downloaded. Come back tomorrow for more."); return; }
+	Log(false, "Downloading " + std::to_string(queue.size()) + " maps into " + PathToU8(mods) +
+	               (wanted > queue.size() ? " (" + std::to_string(wanted - queue.size()) + " more to get on the next days)" : ""));
 
 	std::atomic<size_t> next{0}, finished{0};
 	auto worker = [&] {
@@ -1373,9 +1498,8 @@ void Manager::Download()
 	{
 		std::lock_guard<std::mutex> lk(mtx_);
 		for (auto& m : maps_)
-			if (m.state == MapState::Queued) m.state = MapState::Pending;
+			if (m.state == MapState::Queued) m.state = m.diskBytes ? MapState::Update : MapState::Pending;
 	}
-	SaveCatalog(); // keeps the links read along the way
 	fs::remove_all(mods / kTempDir, ec);
 }
 
@@ -1398,24 +1522,6 @@ void Manager::InstallOne(size_t i)
 	try {
 		SetMap(i, [](MapEntry& e) { e.state = MapState::Downloading; e.bytesDone = e.bytesTotal = 0; });
 		HttpResult r;
-		if (!m.detailed) {
-			if (!ReadDetails(m, r)) {
-				if (r.cancelled || cancel_) {
-					SetMap(i, [](MapEntry& e) { e.state = MapState::Pending; });
-					return;
-				}
-				fail(r.error);
-				if (r.retryAfter) cancel_ = true; // the limit is reached: every other map would fail too
-				return;
-			}
-			SetMap(i, [&](MapEntry& e) {
-				e.url = m.url;
-				e.released = m.released;
-				e.detailed = true;
-				if (m.url.empty()) e.state = MapState::NoDownload;
-			});
-			if (m.url.empty()) return;
-		}
 		bool ok = false;
 		for (int attempt = 0; attempt < 3; ++attempt) {
 			r = HttpResult{};
@@ -1429,7 +1535,7 @@ void Manager::InstallOne(size_t i)
 		}
 		if (!ok) {
 			if (r.cancelled || cancel_) {
-				SetMap(i, [](MapEntry& e) { e.state = MapState::Pending; e.bytesDone = 0; });
+				SetMap(i, [](MapEntry& e) { e.state = e.diskBytes ? MapState::Update : MapState::Pending; e.bytesDone = 0; });
 				fs::remove(zip, ec);
 				return;
 			}
@@ -1444,6 +1550,7 @@ void Manager::InstallOne(size_t i)
 			std::lock_guard<std::mutex> lk(mtx_);
 			sessionBytes_ += fs::file_size(zip, ec);
 		}
+		CountDownload();
 
 		SetMap(i, [](MapEntry& e) { e.state = MapState::Extracting; });
 		fs::remove_all(stage, ec);
@@ -1491,7 +1598,13 @@ void Manager::InstallOne(size_t i)
 		fs::remove_all(stage, ec);
 		for (auto& n : names) packages_[n] = m.folder;
 		AppendManifest(m.id, m.url, m.folder);
-		SetMap(i, [](MapEntry& e) { e.state = MapState::Done; e.error.clear(); });
+		{
+			std::lock_guard<std::mutex> lk(mtx_);
+			versions_[m.id] = m.version; // later rows win when the file is read back
+			if (!data_.empty()) std::ofstream(data_ / kVersions, std::ios::app | std::ios::binary) << m.id << '\t' << NoTabs(m.version) << '\n';
+		}
+		uint64_t disk = FolderSize(target).value_or(0);
+		SetMap(i, [&](MapEntry& e) { e.state = MapState::Done; e.error.clear(); e.installedVersion = m.version; e.diskBytes = disk; });
 		Log(false, "Installed " + m.title);
 	} catch (const std::exception& e) {
 		fail(e.what());
@@ -1573,7 +1686,7 @@ void Manager::ChangeBlacklist()
 	SaveBlacklist();
 	RefreshStates();
 	std::string msg = jobFlag_ ? "Blacklisted " + std::to_string(changed) + " maps (files kept, never downloaded again)."
-	                           : "Removed " + std::to_string(changed) + " maps from the blacklist; the next download gets them.";
+	                           : "Removed " + std::to_string(changed) + " maps from the blacklist; they can be downloaded again.";
 	SetStatus(msg);
 	Log(false, msg);
 }
@@ -1616,6 +1729,9 @@ void Manager::BuildLocal()
 					lm.author = sm->second.author;
 					lm.image = sm->second.image;
 					lm.zipUrl = sm->second.url;
+					lm.update = sm->second.state == MapState::Update;
+					lm.version = sm->second.installedVersion;
+					lm.newVersion = sm->second.version;
 				}
 				auto row = manifest.find(lm.id);
 				if (lm.zipUrl.empty() && row != manifest.end()) lm.zipUrl = row->second.url;

@@ -2,7 +2,7 @@
 
 **English** · [Français](README.fr.md) · [Español](README.es.md)
 
-A BakkesMod plugin for Rocket League that downloads every map on
+A BakkesMod plugin for Rocket League that downloads the maps of
 [modifyapp.com](https://modifyapp.com/rocket-league/maps) and installs each one in its own
 folder of the game's `mods` folder, where the Workshop Map Loader finds it.
 
@@ -14,20 +14,22 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 [![DLeveryMaps in Rocket League](Website/assets/plugin.png)](https://dleverymaps.aidellm.com)
 
-*DLeveryMaps in game: press **F4**, click **Download all maps**, then double-click a map in **Show your maps** to play it.*
+*DLeveryMaps in game: press **F4**, click **Download next 50 maps**, then double-click a map in **Show your maps** to play it.*
 
 ## Features
 
-- One button, **Download all maps**: reads the whole map list, then downloads and extracts every map, 3 at a time by default (up to 10).
+- One button, **Download next 50 maps**: gets the next maps in the order you choose (most downloaded, top rated, newest, name, size or creator), up to 50 a day. Maps with an update come first.
+- **See them first** in **Maps to download**: the next 50 are checked. Uncheck the ones you don't want, check the ones you want.
+- **Just one map?** Click **Download** next to it, or paste its modifyapp.com link in **Download one map** (console: `dlm_download <link>`).
 - Run it again later: maps you already have are skipped, and maps changed on the site are updated.
 - Finds the `mods` folder on its own (Workshop Map Loader setting, Steam or Epic install), or you choose it with **Browse...**.
 - Avoids the "Ambiguous package name" popup: a map whose package name is already used is not installed, and extra copies are moved out of the game.
-- **Show your maps**: every map in your mods folder with its preview picture. **Double-click a map to play it in freeplay.**
+- **Show your maps**: every map in your mods folder with its preview picture. **Click Play (or double-click a map) to play it in freeplay.** Sort them by rating, downloads, most played, favorites, creator, date, size or name.
 - **F4 opens DLeveryMaps** anywhere in game. Change the key (or turn it off) in the **Bind** section.
 - Click a map's link to copy it for a friend (a bubble confirms it). A **Creator** column shows who made each map.
 - **Favorites**: click the star next to a map (or right-click it) and find it in the **Favorites** tab.
 - Right-click a map to share it, or **Delete & blacklist** it in one click when it crashes or you don't like it.
-- **Show all maps on the site**: every map on modifyapp.com with its picture, author, size on disk and status.
+- **Show all maps on the site**: every map on modifyapp.com with its picture, author, rating, downloads, version, size and status.
 - **Delete selected** removes the maps you don't want and blacklists them, so they are never downloaded again.
 - You can keep playing while it downloads. **Stop** cancels cleanly.
 
@@ -38,7 +40,7 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 1. Start **BakkesMod** (and Rocket League, if you like).
 2. Open the [DLeveryMaps page on modifyapp.com](https://modifyapp.com/rocket-league/plugins/933) and click **Install**. If your browser asks to open BakkesMod, allow it.
 3. Or, in game: press **F2**, go to **Plugins > Plugin Manager**, enter the plugin ID `933` and click **Install**.
-4. Press **F4** (or **F2** > **Plugins > DLeveryMaps**) and click **Download all maps**.
+4. Press **F4** (or **F2** > **Plugins > DLeveryMaps**) and click **Download next 50 maps**.
 
 BakkesMod keeps the plugin up to date for you.
 
@@ -62,7 +64,7 @@ copies the plugin into BakkesMod and turns it on for you.
 ## Use
 
 1. Check the **Install folder** (`...\rocketleague\TAGame\CookedPCConsole\mods`).
-2. Press **Download all maps**.
+2. Press **Download next 50 maps**.
 
 Console commands: `dlm_scan`, `dlm_download_all`, `dlm_fix_duplicates`, `dlm_delete_duplicates`, `dlm_stop`,
 `dlm_delete <id> ...` (delete and blacklist), `dlm_blacklist <id> ...`, `dlm_unblacklist <id> ...`. The id is the number in
@@ -72,11 +74,13 @@ The older bakkesplugins.com numbers work too.
 ### Your maps
 
 **Show your maps** lists every map in your mods folder, even ones you added yourself, with its preview picture
-(from modifyapp.com, or a picture inside the map's folder). The first time, it reads the site's map list, which takes a few seconds.
+(from modifyapp.com, or a picture inside the map's folder). Titles and creators come from the map list.
 
-- **Double-click** a map to play it in freeplay (BakkesMod's `load_workshop`). Leave online matches first.
-- Columns: picture, **Map** (with its size), **Map file** (the real `.upk`/`.udk` name, e.g. `LethMinigolf3Final.upk`),
-  **Creator**, and **Link**. The map file name is often easier to find with **Search** than the site title; click it to copy it. Click the link to copy it: a small bubble
+- Click **Play**, or **double-click** a map, to play it in freeplay (BakkesMod's `load_workshop`). Leave online matches first.
+- **Sort by** orders them by name, rating, downloads, most played, favorites, creator, date or size; click the same button again to reverse it.
+  **Most played** counts the times you started a map from DLeveryMaps.
+- Columns: picture, **Play**, **Map**, **Rating**, **Downloads**, **Played**, **Map file** (the real `.upk`/`.udk` name, e.g. `LethMinigolf3Final.upk`),
+  **Creator**, **Date**, **Size** and **Link**. The map file name is often easier to find with **Search** than the site title; click it to copy it. Click the link to copy it: a small bubble
   says "Link copied!", ready to paste to a friend. Creators come from modifyapp.com (read with the map list and kept).
 - Click the **star** to add a map to your favorites. The **Favorites** tab lists only those maps
   (saved in `data\DLeveryMaps\favorites.txt`).
@@ -86,19 +90,27 @@ The older bakkesplugins.com numbers work too.
 
 When a map crashes or you don't like it: right-click it > **Delete & blacklist**. It is deleted at once and never downloaded again.
 
+### Maps to download
+
+**Maps to download** lists every map you can get, with the next 50 checked, in the order chosen with **Sort by**. Uncheck the maps you
+don't want, check others, then click **Download next 50 maps**. **Refresh list** opens it. The `.upk` name shows once a map is downloaded.
+
 ### All maps on the site
 
 Every map on the site is listed with its preview picture (turn **Pictures** off for a compact list).
 Hover a picture to see it bigger. **Search** finds maps by name or author, and **Show** filters the list:
-all maps, installed, not installed, blacklisted, or problems (failed, no download, duplicates).
-After the first scan the list is saved, so it shows right away the next time; **Scan site** refreshes it.
+all maps, installed, not installed, blacklisted, problems (failed, no download, duplicates), or updates.
+Each map shows its rating, its number of downloads and its version. **Sort by** orders the list
+by **Downloads**, **Rating**, **Date**, **Name**, **Size** or **Creator**; click the same button again to reverse it. **Download next 50 maps** follows
+this order too. **Double-click a map to download it**, or select maps and click **Download selected**.
+After the first scan the list is saved, so it shows right away the next time; it is refreshed when the plugin loads, or with **Refresh list**.
 
 ### Delete and blacklist
 
 Click maps to select them (Shift-click selects a range, **Select shown** selects everything the filter shows), then:
 
 - **Delete selected...** deletes their folders from the mods folder. With **Blacklist them** ticked (the default),
-  **Download all maps** never downloads them again.
+  **Download next 50 maps** never downloads them again.
 - **Blacklist selected** keeps the files but stops downloads and updates of those maps.
 - **Remove from blacklist** lets the next download bring them back.
 
@@ -118,7 +130,8 @@ the game itself; it lists that map as "Duplicate (skipped)". On load, after each
 ### Notes
 
 - bakkesplugins.com moved to [modifyapp.com](https://modifyapp.com) in December 2026. Version 1.7.0 or later is needed to read the new site. Maps installed before the move are recognized and not downloaded again, and your favorites and blacklist are kept.
-- DLeveryMaps uses the site's public API, makes fewer than 60 requests a minute and waits when the site asks it to.
+- The map list is one small file on DLeveryMaps.aidellm.com, refreshed regularly from modifyapp.com's public API. The plugin itself asks modifyapp.com only for the map files and preview pictures, up to 50 maps a day, and waits when the site asks it to.
+- An update is detected from the map's file, not its version number, so a new file is noticed even when the creator kept the same version.
 - The full set takes about 45 GB of disk space once installed (December 2026).
 - Some maps on the site have no download file, and a few links are dead (HTTP 404). The plugin lists both.
 - Installed maps are recorded in `<mods>\.dleverymaps.tsv`.
@@ -153,6 +166,7 @@ To use another SDK folder, add `-DBAKKESMOD_SDK=<path>`. The output is `build\DL
 |---|---|
 | `src/`, `CMakeLists.txt`, `external/imgui/` | The plugin |
 | `exe/` | `DLeveryMaps_Setup.exe`, the Windows installer: sources and `build-downloads.bat`. See [exe/README.md](exe/README.md) |
+| `list/` | `update-list.bat`, which makes the map list (`maps.json`). See [list/README.md](list/README.md) |
 | `Website/` | The site at [DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com). See [Website/README.txt](Website/README.txt) |
 
 `exe\build-downloads.bat` builds the plugin, the installer and the zip into `Website\downloads\`.

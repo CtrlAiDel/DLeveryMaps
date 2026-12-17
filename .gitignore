@@ -10,6 +10,10 @@ out/
 *.pdb
 # The installer build script is part of the source
 !exe/build-downloads.bat
+!list/update-list.bat
+# Made by list/update-list.bat, uploaded with the website
+Website/maps.json
+list/details-cache.json
 exe/obj/
 # Built files: attached to GitHub releases, uploaded with the website
 Website/downloads/

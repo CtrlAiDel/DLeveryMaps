@@ -1,5 +1,5 @@
 #pragma once
-// DLeveryMaps core: read the map list from modifyapp.com, download every map zip and
+// DLeveryMaps core: read the map list, download map zips from modifyapp.com and
 // extract each one into its own folder of the Rocket League "mods" folder.
 // No BakkesMod dependency here, so it can be tested from a console program.
 
@@ -19,9 +19,11 @@ namespace dlm {
 
 namespace fs = std::filesystem;
 
-// The maps moved from bakkesplugins.com to modifyapp.com in December 2026. Only the site's public API
-// is used (scraping its pages is against its terms), at a pace below its limits.
+// The maps moved from bakkesplugins.com to modifyapp.com in December 2026. The plugin asks that site only for
+// map files and preview pictures, at a pace below its limits.
 inline const char* kSiteRoot = "https://modifyapp.com";
+// The list itself is one file on our website, made with list\update-list.bat.
+inline const char* kListUrl = "https://dleverymaps.aidellm.com/maps.json";
 
 // Every map kept its place in the move: modifyapp.com id = bakkesplugins.com id + 99999. The plugin goes on using
 // the bakkesplugins.com numbers, so install records, blacklists and pictures from older versions stay valid.
@@ -49,11 +51,15 @@ const char* StateName(MapState s);
 struct MapEntry {
 	int id = 0;          // see kSiteIdOffset
 	std::string title;   // UTF-8
-	std::string url;     // zip url, empty if the site has none or it was not read yet (see detailed)
-	std::string publicId; // the site's short id, used to read the map's details
-	std::string updated;  // when the site last changed the map (ISO 8601, UTC)
-	std::string released; // when the file behind url was published
-	bool detailed = false; // url and released are known
+	std::string url;     // zip url, empty if the site has none. It changes with every new file.
+	std::string key;     // short code in its address: modifyapp.com/rocket-league/maps/<key>-<name>
+	std::string version; // as typed by the creator
+	std::string released; // when the file was published (ISO 8601, UTC)
+	uint64_t zipBytes = 0;
+	uint64_t downloads = 0;
+	double rating = 0;   // 1 to 5, from votes ratings; 0 when there is none
+	int votes = 0;
+	std::string installedVersion; // version in the mods folder, when known
 	std::string folder;  // folder name under mods (UTF-8)
 	std::string image;   // preview picture url, empty if none
 	std::string author;
@@ -77,6 +83,8 @@ struct LocalMap {
 	int id = 0;           // map id (see kSiteIdOffset), 0 when unknown
 	uint64_t bytes = 0;
 	bool blacklisted = false;
+	bool update = false;  // the site has a newer file
+	std::string version, newVersion; // installed (when known) and on the site
 };
 
 // Something to delete: a map id, a name under mods, or both.
@@ -99,10 +107,40 @@ bool HttpDownloadFile(const std::string& url, const fs::path& dest, HttpResult& 
                       const std::atomic<bool>* cancel, const ProgressFn& progress);
 
 // ---- Parsing ----
-// One page of the map list (JSON): appends its maps, and sets how many there are in all. False when unreadable.
-bool ParseMapList(const std::string& json, std::vector<MapEntry>& out, int& total);
-// The details of one map (JSON): fills in its download link.
-bool ParseMapDetails(const std::string& json, MapEntry& out);
+struct MapList {
+	std::vector<MapEntry> maps;
+	std::string generated;   // when the file was made (ISO 8601, UTC)
+	int dailyLimit = 0;
+};
+// Reads maps.json. False when it is not a map list.
+bool ParseMapList(const std::string& json, MapList& out);
+
+// The map a link or a number points to: an address on modifyapp.com or bakkesplugins.com, or just the number.
+// Null when it is not in the list; why then says what to tell the player.
+const MapEntry* FindMap(const std::string& link, const std::vector<MapEntry>& maps, std::string& why);
+
+// Order of the site list, and of the downloads.
+enum class Order { Downloads, Rating, Newest, Name, Size, Creator };
+// reverse: least downloaded, oldest, Z to A... Maps without a rating, date, size or creator stay last either way.
+bool ComesFirst(const MapEntry& a, const MapEntry& b, Order order, bool reverse = false);
+
+// Order of the player's own maps.
+enum class LocalOrder { Name, Rating, Downloads, Played, Favorites, Creator, Newest, Size };
+struct LocalKey {
+	MapEntry map;        // what the site says, or just the title and size
+	bool onSite = false;
+	bool favorite = false;
+	int plays = 0;
+};
+bool LocalComesFirst(const LocalKey& a, const LocalKey& b, LocalOrder order, bool reverse);
+
+// Downloadable now: not installed yet, failed, or with an update.
+bool CanDownload(MapState s);
+// The maps checked for the next download: the player's own choices (extra), then the first ones in this order,
+// updates first, up to count. Never those in skip.
+std::set<int> PickNext(const std::vector<MapEntry>& maps, Order order, bool reverse, int count, bool updates,
+                       const std::set<int>& skip, const std::set<int>& extra);
+
 std::string SanitizeFolderName(const std::string& utf8);
 
 // ---- Files ----
@@ -111,6 +149,8 @@ std::string PathToU8(const fs::path& p);
 // Finds the mods folder: the Workshop Map Loader setting first, then the game's own folder.
 fs::path DetectModsFolder(const fs::path& bakkesmodPath);
 bool ExtractZip(const fs::path& zip, const fs::path& destDir, std::string& err);
+// The same without tar.exe, for the zips it cannot read. See Unzip.cpp.
+bool ExtractZipBuiltIn(const fs::path& zip, const fs::path& destDir, std::string& err);
 // Decodes any picture Windows can read and writes it as a PNG at most maxWidth pixels wide.
 bool ConvertToPng(const fs::path& in, const fs::path& out, unsigned maxWidth, std::string& err);
 
@@ -166,7 +206,10 @@ struct Snapshot {
 	std::string status;
 	bool busy = false;
 	bool scanned = false;
-	bool fromCache = false; // the list was read from the last scan saved on disk
+	bool fromCache = false; // the list was read from the copy saved on disk
+	std::set<int> waiting;  // maps to download after the current job
+	std::string listDate;   // when the list was made (ISO 8601, UTC)
+	int dailyLimit = 0, today = 0; // maps allowed per day, and downloaded today
 	uint64_t sessionBytes = 0;
 	size_t blacklisted = 0;
 };
@@ -182,12 +225,18 @@ public:
 	void SetUpdateInstalled(bool b) { updateInstalled_ = b; }
 	// Where the blacklist and the saved map list live (bakkesmod\data\DLeveryMaps). Reads the blacklist.
 	void SetDataFolder(const fs::path& p);
-	// Testing aid: when not empty, only these map ids are downloaded.
-	void SetOnlyIds(const std::vector<int>& ids) { onlyIds_ = ids; }
+	void SetOrder(Order o, bool reverse) { order_ = o; reverse_ = reverse; }
+	// Testing aid: reads the list from somewhere else.
+	void SetListUrl(const std::string& url) { listUrl_ = url; }
 
 	// Both run in the background; they do nothing if a job is already running.
 	void StartScan();
-	void StartDownloadAll(); // scans first when needed
+	// Downloads the next maps, updates first, then in the chosen order, until the day's limit.
+	void StartDownloadNext();
+	// Downloads these maps, within the day's limit. While a job runs they wait for their turn.
+	void StartDownload(const std::vector<int>& ids);
+	// Starts the maps that waited for another job. Called often from the window.
+	void StartWaiting();
 	// Rocket League refuses two package files with the same name anywhere under CookedPCConsole
 	// ("Ambiguous package name"). Keeps one of each and moves the other folders out of the game.
 	void StartFixDuplicates();
@@ -204,7 +253,7 @@ public:
 	// Where duplicate folders are moved: <rocketleague>\DLeveryMaps_duplicates.
 	fs::path DuplicatesFolder();
 	void Stop();             // cancels and waits
-	void Cancel() { cancel_ = true; } // cancels without waiting
+	void Cancel(); // cancels without waiting, and forgets the waiting maps
 	bool Busy() const { return busy_; }
 
 	Snapshot GetSnapshot();
@@ -222,7 +271,12 @@ private:
 	void LoadBlacklist();
 	void SaveBlacklist();
 	void LoadCatalog();
-	void SaveCatalog();
+	// Takes over a map list: folder names, states.
+	void UseList(MapList list);
+	// The number of maps downloaded today, kept in the data folder.
+	void LoadToday();
+	void CountDownload();
+	int LeftToday();
 	// The game's CookedPCConsole folder when the mods folder is inside it (its files must never be shadowed).
 	fs::path GameContentFolder();
 	void Start(Job job);
@@ -231,13 +285,8 @@ private:
 	// lower-case package file name -> folder name (UTF-8) for everything in the mods folder
 	std::map<std::wstring, std::string> IndexPackages();
 	bool Scan();
-	// Names, creators and pictures of the player's maps come from the site's list: reads it once when there is
-	// none yet, or only one saved from bakkesplugins.com.
-	void RefreshOldList();
-	// GET on the site, with retries; waits when the site asks to.
-	std::string SiteGet(const std::string& url, HttpResult& r);
-	// Reads a map's download link. False (and r.error) when the site did not answer.
-	bool ReadDetails(MapEntry& m, HttpResult& r);
+	// Reads the list once per session, when the plugin loads.
+	void ScanOnce();
 	// True when the site's file is the one this record was made from.
 	static bool SameFile(const std::string& recordedUrl, const MapEntry& m);
 	void Download();
@@ -259,7 +308,7 @@ private:
 	std::string status_ = "Idle";
 	fs::path mods_;
 	bool scanned_ = false;
-	bool autoScanned_ = false; // see RefreshOldList
+	bool autoScanned_ = false; // see ScanOnce
 	uint64_t sessionBytes_ = 0;
 
 	std::thread thread_;
@@ -267,11 +316,19 @@ private:
 	std::atomic<bool> cancel_{false};
 	std::atomic<int> workers_{3};
 	std::atomic<bool> updateInstalled_{true};
-	std::vector<int> onlyIds_;
+	std::atomic<Order> order_{Order::Downloads};
+	std::atomic<bool> reverse_{false};
+	std::string listUrl_ = kListUrl;
+	std::string listDate_;
+	int dailyLimit_ = 50;       // the list can change it
+	int today_ = 0;             // maps downloaded on day_
+	std::string day_;
+	std::map<int, std::string> versions_; // id -> version installed, from versions.tsv in the data folder
 
 	fs::path data_;
 	std::map<int, std::string> blacklist_;  // id -> title (for people reading the file)
 	std::vector<int> jobIds_;
+	std::set<int> waiting_; // see StartDownload
 	std::vector<DeleteItem> jobItems_;
 	std::vector<LocalMap> local_;
 	bool localScanned_ = false;

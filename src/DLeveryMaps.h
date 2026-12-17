@@ -14,7 +14,7 @@
 #include <mutex>
 #include <string>
 
-constexpr auto plugin_version = "1.7.0";
+constexpr auto plugin_version = "1.8.0";
 
 class DLeveryMaps : public BakkesMod::Plugin::BakkesModPlugin,
                     public BakkesMod::Plugin::PluginSettingsWindow,
@@ -40,6 +40,8 @@ public:
 private:
 	void ApplyPath();
 	void BrowseForFolder();
+	void DownloadLink(const std::string& link);
+	void DownloadOne(const dlm::MapEntry& m, const dlm::Snapshot& s);
 	void LoadSettings();
 	void SaveSettings();
 	void RenderMapList(const dlm::Snapshot& s);
@@ -49,7 +51,11 @@ private:
 	void LoadFavorites();
 	void SaveFavorites();
 	void SetFavorite(const std::string& name, bool on);
-	void RenderSiteList(const dlm::Snapshot& s);
+	void SetOrder(int order, bool reverse);
+	void RenderSiteList(const dlm::Snapshot& s, bool picking);
+	void UpdatePicks(const dlm::Snapshot& s);
+	void SetPick(int id, bool on);
+	void LoadPlays();
 	void RenderDeletePopup(const dlm::Snapshot& s);
 	void* ThumbTexture(const std::string& key, const dlm::ThumbSource& src);
 	void PlayMap(const dlm::LocalMap& m);
@@ -61,15 +67,28 @@ private:
 	std::filesystem::path settingsFile_;
 	char pathBuf_[1024] = {};
 	char filterBuf_[128] = {};
+	char linkBuf_[512] = {};    // "Download one map" box
+	std::string linkMsg_;       // its answer
+	bool linkOk_ = true;
 	int workers_ = 3;
 	bool updateInstalled_ = true;
-	int mode_ = 0;              // 0: your maps, 1: all maps on the site, 2: favorites
+	int mode_ = 0;              // 0: your maps, 1: all maps on the site, 2: favorites, 3: maps to download
 	std::set<std::string> favorites_; // map names under mods, saved in favorites.txt
 	std::string bubble_;
 	bool bubbleGood_ = true;
 	float bubbleX_ = 0, bubbleY_ = 0;
 	double bubbleUntil_ = 0;
 	int view_ = 0;              // site list filter, see kViews in DLeveryMaps.cpp
+	int order_ = 0;             // dlm::Order: site list and downloads
+	bool reverse_ = false;      // the other way round
+	int localOrder_ = 0;        // dlm::LocalOrder: your maps and favorites
+	bool localReverse_ = false;
+	std::set<int> picks_;       // maps checked for the next download, see dlm::PickNext
+	std::set<int> pickSkip_, pickExtra_; // unchecked and checked by the player
+	std::string picksFor_;      // what picks_ was made from
+	bool bigWindow_ = false;    // the window got its bigger size once (since 1.8.0)
+	std::mutex playsMtx_;       // plays_ changes on the game's thread
+	std::map<std::string, int> plays_; // map name under mods -> times played from here, saved in plays.txt
 	bool showPictures_ = true;
 	bool blacklistOnDelete_ = true;
 	bool windowOpen_ = false;
