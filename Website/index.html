@@ -8,7 +8,7 @@
 <meta property="og:title" content="DLeveryMaps">
 <meta property="og:description" content="The Rocket League workshop maps of modifyapp.com, 50 a day in one click.">
 <meta property="og:url" content="https://dleverymaps.aidellm.com/">
-<meta property="og:image" content="https://dleverymaps.aidellm.com/assets/plugin.jpg">
+<meta property="og:image" content="https://dleverymaps.aidellm.com/assets/plugin.jpg?v=1.8.0">
 <meta property="og:image:width" content="1058">
 <meta property="og:image:height" content="808">
 <meta name="twitter:card" content="summary_large_image">
@@ -41,6 +41,7 @@
     background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
     background-size: 48px 48px; mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); }
   .hero .wrap { position: relative; }
+  .hero .wrap { max-width: 1168px; }
   .hero .intro { max-width: 760px; margin: 0 auto; }
   .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; margin-bottom: 20px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text); background: rgba(18,26,48,.8); border: 1px solid var(--line); }
   .pill i { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 10px #22c55e; }
@@ -57,7 +58,7 @@
   .hero .badge { margin-top: 18px; }
 
   /* The in-game screenshot */
-  .stage { position: relative; max-width: 960px; margin: 8px auto 0; perspective: 1600px; }
+  .stage { position: relative; max-width: 1120px; margin: 8px auto 0; perspective: 1600px; }
   .stage::before { content: ""; position: absolute; inset: 8% 4% -4%; border-radius: 30px; filter: blur(60px); opacity: .75;
     background: linear-gradient(120deg, rgba(37,99,235,.9), rgba(251,146,60,.75)); animation: glow 6s ease-in-out infinite alternate; }
   @keyframes glow { from { opacity: .45; transform: scale(.97); } to { opacity: .8; transform: scale(1.02); } }
@@ -65,13 +66,13 @@
     box-shadow: 0 40px 90px rgba(0,0,0,.65); transform: rotateX(9deg) scale(.97); transform-origin: 50% 100%; transition: transform .7s cubic-bezier(.2,.8,.2,1); }
   .stage.in .screen, .stage:hover .screen { transform: none; }
   .screen .frame { position: relative; border-radius: 13px; overflow: hidden; background: #000; }
-  .screen picture, .screen img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+  .screen img { display: block; width: 100%; height: auto; cursor: zoom-in; }
   .chip { position: absolute; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; text-align: left;
     background: rgba(18,26,48,.92); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.45); backdrop-filter: blur(6px); animation: float 5s ease-in-out infinite; }
   .chip b { color: var(--orange); }
-  .chip.c1 { left: -46px; top: 18%; }
-  .chip.c2 { right: -40px; top: 34%; animation-delay: -1.7s; }
-  .chip.c3 { left: -30px; bottom: 14%; animation-delay: -3.2s; }
+  .chip.c1 { right: -16px; top: 9%; }
+  .chip.c2 { right: 8%; top: 31%; animation-delay: -1.7s; }
+  .chip.c3 { left: 6%; bottom: -20px; animation-delay: -3.2s; }
   @keyframes float { 50% { transform: translateY(-10px); } }
   kbd { display: inline-block; min-width: 26px; padding: 1px 7px; border-radius: 6px; font: 700 13px Consolas, ui-monospace, monospace; color: #fff; background: var(--blue); border-bottom: 2px solid #1e40af; }
 
@@ -80,7 +81,7 @@
     background: var(--orange); color: #111; font: 800 13px/24px "Segoe UI", system-ui, sans-serif; cursor: pointer; box-shadow: 0 0 0 0 rgba(251,146,60,.7); animation: ping 2.4s infinite; }
   .spot:hover, .spot.on { background: #fff; transform: scale(1.2); animation: none; box-shadow: 0 0 0 6px rgba(251,146,60,.45); }
   @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(251,146,60,.7); } 70%,100% { box-shadow: 0 0 0 14px rgba(251,146,60,0); } }
-  .tour { max-width: 960px; margin: 34px auto 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; text-align: left; }
+  .tour { max-width: 1120px; margin: 34px auto 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; text-align: left; }
   .tour button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: rgba(18,26,48,.85); border: 1px solid var(--line); font-size: 14px; color: var(--muted); transition: border-color .2s, transform .2s; }
   .tour button b { display: block; color: var(--text); font-size: 15px; }
   .tour button span.n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--orange); color: #111; font-weight: 800; font-size: 13px; display: grid; place-items: center; }
@@ -171,39 +172,40 @@
     <p class="tour-title">See it in game · click a number</p>
     <div class="stage" id="stage">
       <div class="chip c1"><kbd>F4</kbd> opens it in game</div>
-      <div class="chip c2"><b>325 / 328</b> maps installed</div>
-      <div class="chip c3">Double-click a map to <b>play</b></div>
+      <div class="chip c2"><b>328 / 329</b> maps installed</div>
+      <div class="chip c3">One click to <b>play</b> a map</div>
       <div class="screen">
         <div class="frame">
-          <picture>
-            <source srcset="assets/plugin.webp" type="image/webp">
-            <img id="shot" src="assets/plugin.jpg" width="1058" height="808" alt="The DLeveryMaps window in Rocket League: Download next 50 maps, the progress bar, and Show your maps with the map Minigolf 3, its Map file LethMinigolf3Final.upk, its creator and its link">
-          </picture>
-          <button class="spot" data-n="1" style="left:32.4%;top:23.6%" aria-label="1: Download next 50 maps">1</button>
-          <button class="spot" data-n="2" style="left:62%;top:29.2%" aria-label="2: Progress">2</button>
-          <button class="spot" data-n="3" style="left:39.6%;top:19.5%" aria-label="3: F4 bind">3</button>
-          <button class="spot" data-n="4" style="left:18.6%;top:40.6%" aria-label="4: Show your maps">4</button>
-          <button class="spot" data-n="5" style="left:61%;top:42.2%" aria-label="5: Search">5</button>
-          <button class="spot" data-n="6" style="left:20.4%;top:54%" aria-label="6: Favorites">6</button>
-          <button class="spot" data-n="7" style="left:54.8%;top:55.4%" aria-label="7: Map file">7</button>
-          <button class="spot" data-n="8" style="left:96.2%;top:55.4%" aria-label="8: Copy link">8</button>
+          <img id="shot" src="assets/plugin.jpg?v=1.8.0" width="1599" height="976" alt="The DLeveryMaps window in Rocket League: Download next, the progress bar, the Sort by buttons, and Show your maps with a Play button, rating, downloads, map file, creator, date, size and link for each map">
+          <button class="spot" data-n="1" style="left:13%;top:19.5%" aria-label="1: Download next 50 maps">1</button>
+          <button class="spot" data-n="2" style="left:32.7%;top:37.7%" aria-label="2: Maps to download">2</button>
+          <button class="spot" data-n="3" style="left:30.5%;top:15.7%" aria-label="3: F4 opens it">3</button>
+          <button class="spot" data-n="4" style="left:11.7%;top:37.7%" aria-label="4: Show your maps">4</button>
+          <button class="spot" data-n="5" style="left:41%;top:43.4%" aria-label="5: Sort by">5</button>
+          <button class="spot" data-n="6" style="left:13.4%;top:54.3%" aria-label="6: Play">6</button>
+          <button class="spot" data-n="7" style="left:13.4%;top:70%" aria-label="7: Favorites">7</button>
+          <button class="spot" data-n="8" style="left:55.6%;top:54.3%" aria-label="8: Map file">8</button>
+          <button class="spot" data-n="9" style="left:90.6%;top:54.3%" aria-label="9: Share">9</button>
+          <button class="spot" data-n="10" style="left:67%;top:38.6%" aria-label="10: Search">10</button>
         </div>
       </div>
     </div>
     <div class="tour" id="tour">
       <button data-n="1"><span class="n">1</span><span><b>Download next 50 maps</b>One click gets the next maps, most downloaded first.</span></button>
-      <button data-n="2"><span class="n">2</span><span><b>Live progress</b>Installed, to do, failed, duplicates skipped.</span></button>
+      <button data-n="2"><span class="n">2</span><span><b>Maps to download</b>See the next 50 first. Uncheck or check any.</span></button>
       <button data-n="3"><span class="n">3</span><span><b>F4 opens it</b>Change the key, or unbind it.</span></button>
       <button data-n="4"><span class="n">4</span><span><b>Show your maps</b>Every map you have, with its picture.</span></button>
-      <button data-n="5"><span class="n">5</span><span><b>Search</b>By map name or map file.</span></button>
-      <button data-n="6"><span class="n">6</span><span><b>Favorites</b>Star a map to find it fast.</span></button>
-      <button data-n="7"><span class="n">7</span><span><b>Map file</b>The real <code>.upk</code> name. Click to copy.</span></button>
-      <button data-n="8"><span class="n">8</span><span><b>Share</b>Click the link to copy it for a friend.</span></button>
+      <button data-n="5"><span class="n">5</span><span><b>Sort by</b>Rating, downloads, most played, date… Click again to reverse.</span></button>
+      <button data-n="6"><span class="n">6</span><span><b>Play</b>Opens the map in freeplay.</span></button>
+      <button data-n="7"><span class="n">7</span><span><b>Favorites</b>Star a map to find it fast.</span></button>
+      <button data-n="8"><span class="n">8</span><span><b>Map file</b>The real <code>.upk</code> name. Click to copy.</span></button>
+      <button data-n="9"><span class="n">9</span><span><b>Share</b>Click the link to copy it for a friend.</span></button>
+      <button data-n="10"><span class="n">10</span><span><b>Search</b>By map name, creator or map file.</span></button>
     </div>
   </div>
 </div>
 
-<div class="lightbox" id="lightbox" role="dialog" aria-label="Screenshot, full size"><img src="assets/plugin.png" alt="DLeveryMaps in game, full size"></div>
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Screenshot, full size"><img src="assets/plugin.jpg?v=1.8.0" alt="DLeveryMaps in game, full size"></div>
 
 <section id="features">
   <div class="wrap">
@@ -216,7 +218,7 @@
       <div class="card"><h3>Finds your game</h3><p>Finds the mods folder from the Workshop Map Loader setting or your Steam or Epic install. You can also choose it yourself.</p></div>
       <div class="card"><h3>No startup popups</h3><p>Keeps duplicate packages out of the game, so Rocket League never shows “Ambiguous package name”.</p></div>
       <div class="card"><h3>Runs in the background</h3><p>Downloads 3 maps at a time by default (up to 10), shows progress for each map, and <b>Stop</b> cancels cleanly.</p></div>
-      <div class="card"><h3>Your maps, ready to play</h3><p><b>Show your maps</b> lists every map in your mods folder with its preview picture. <b>Click Play to open a map in freeplay.</b> Sort them by rating, downloads, most played, favorites or creator. Its <b>Map file</b> column shows the real <code>.upk</code> name (like <code>LethMinigolf3Final.upk</code>), easier to find with Search. See who created it, click its link to copy it for a friend, and star your <b>favorites</b>.</p></div>
+      <div class="card"><h3>Your maps, ready to play</h3><p><b>Show your maps</b> lists every map in your mods folder with its preview picture. <b>Click Play to open a map in freeplay.</b> Sort them by rating, downloads, most played, favorites or creator. The <b>Map file</b> column shows the real <code>.upk</code> name (like <code>LethMinigolf3Final.upk</code>), easier to find with Search. See who created it, click its link to copy it for a friend, and star your <b>favorites</b>.</p></div>
       <div class="card"><h3>Delete and blacklist</h3><p>Map crashes or you don't like it? Right-click it › <b>Delete &amp; blacklist</b>. Or select several and click <b>Delete selected</b>. They are blacklisted, so they are never downloaded again. Changed your mind? <b>Remove from blacklist</b>.</p></div>
       <div class="card"><h3>Opens with F4</h3><p>Press <b>F4</b> anywhere in game to open or close DLeveryMaps in its own window. Change the key or turn it off in the <b>Bind</b> section. It never replaces a key you already use.</p></div>
       <div class="card"><h3>Console commands</h3><p><code>dlm_download_all</code>, <code>dlm_scan</code>, <code>dlm_delete &lt;id&gt;</code>, <code>dlm_blacklist &lt;id&gt;</code>, <code>dlm_unblacklist &lt;id&gt;</code>, <code>dlm_fix_duplicates</code>, <code>dlm_stop</code>…</p></div>
@@ -245,7 +247,7 @@
         <span class="tag">Plain file</span>
         <h3>Plugin only</h3>
         <p class="small">DLeveryMaps.dll, for people who already know where BakkesMod plugins go.</p>
-        <a class="btn" href="downloads/DLeveryMaps.dll" download>Download .dll</a>
+        <a class="btn" href="https://github.com/CtrlAiDel/DLeveryMaps/releases/latest/download/DLeveryMaps.dll">Download .dll</a>
       </div>
       <div class="card">
         <span class="tag">Optional</span>
@@ -357,7 +359,7 @@
     <details><summary>Do I need the Workshop Map Loader?</summary><p>DLeveryMaps installs the maps where the Workshop Map Loader looks for them. Use that plugin, or any loader that reads the <code>mods</code> folder, to play them.</p></details>
     <details><summary>Some maps say “No download” or “Failed”.</summary><p>A few maps on the site have no download file, and a few links are dead. DLeveryMaps lists them and downloads all the others.</p></details>
     <details><summary>How do I get rid of maps I don't want?</summary><p>In <b>F2 › Plugins › DLeveryMaps</b>, click the maps in the list to select them, then <b>Delete selected...</b>. Keep “Blacklist them” ticked and they are never downloaded again. To keep a map's files but stop updates, use <b>Blacklist selected</b>. The list is saved in <code>%APPDATA%\bakkesmod\bakkesmod\data\DLeveryMaps\blacklist.txt</code>.</p></details>
-    <details><summary>How do I play a map or share it with a friend?</summary><p>In <b>F2 › Plugins › DLeveryMaps</b>, click <b>Show your maps</b> and double-click a map: it starts in freeplay. Right-click it and choose <b>Share: copy the map's link</b> to paste its modifyapp.com page to a friend.</p></details>
+    <details><summary>How do I play a map or share it with a friend?</summary><p>In <b>F2 › Plugins › DLeveryMaps</b>, click <b>Show your maps</b>, then <b>Play</b> next to a map (or double-click it): it starts in freeplay. Click its link to copy it, and paste it to a friend.</p></details>
     <details><summary>What happened to bakkesplugins.com?</summary><p>It moved to <a href="https://modifyapp.com/rocket-league">modifyapp.com</a> in December 2026. BakkesMod itself still works the same way, and the plugin ID is still <code>933</code>. You need DLeveryMaps 1.7.0 or later to read the new site. Maps you already have are recognized, and your favorites and blacklist are kept.</p></details>
     <details><summary>Who made the maps?</summary><p>Their authors did. The maps are hosted on modifyapp.com, and DLeveryMaps only downloads them for you.</p></details>
   </div>

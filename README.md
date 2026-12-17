@@ -12,9 +12,9 @@ Website: **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
 
 By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
-[![DLeveryMaps in Rocket League](Website/assets/plugin.png)](https://dleverymaps.aidellm.com)
+[![DLeveryMaps in Rocket League](Website/assets/plugin.jpg)](https://dleverymaps.aidellm.com)
 
-*DLeveryMaps in game: press **F4**, click **Download next 50 maps**, then double-click a map in **Show your maps** to play it.*
+*DLeveryMaps in game: press **F4**, click **Download next 50 maps**, then click **Play** next to a map in **Show your maps**.*
 
 ## Features
 
