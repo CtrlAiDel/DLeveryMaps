@@ -621,6 +621,24 @@ void DLeveryMaps::RenderSettings()
 		if (ImGui::Button("Stop", ImVec2(140, 30))) mgr_.Cancel();
 	}
 	ImGui::SameLine();
+	ImGui::Button("Info", ImVec2(50, 30));
+	if (ImGui::IsItemHovered()) {
+		ImGui::BeginTooltip();
+		ImGui::PushTextWrapPos(430);
+		ImGui::TextColored(yellow, "About the map list");
+		ImGui::TextUnformatted("This list is not live. It is our own copy of the maps on modifyapp.com, and we update it from time to time.");
+		ImGui::Spacing();
+		ImGui::TextUnformatted("New maps, new versions, ratings and download counts can take a while to show up here.");
+		ImGui::Spacing();
+		ImGui::TextUnformatted("\"Refresh list\" gets our latest copy. For the very newest maps, look on modifyapp.com.");
+		if (!s.listDate.empty()) {
+			ImGui::Spacing();
+			ImGui::TextColored(grey, "Your list was made on %s.", s.listDate.substr(0, 10).c_str());
+		}
+		ImGui::PopTextWrapPos();
+		ImGui::EndTooltip();
+	}
+	ImGui::SameLine();
 	ImGui::TextUnformatted(s.status.c_str());
 
 	// ---- one map, from its link

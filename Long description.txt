@@ -24,6 +24,7 @@ Every map, your choice
 - Select the maps you don't want and press "Delete selected". They are blacklisted, so they are never downloaded again. "Remove from blacklist" undoes it.
 
 Good to know
+- The map list is not live: it is our own copy of the maps on modifyapp.com, updated from time to time. New maps, versions, ratings and download counts can take a while to show up. "Refresh list" gets our latest copy; hover "Info" to see its date.
 - bakkesplugins.com moved to modifyapp.com in December 2026: use version 1.7.0 or later. Maps you already have are recognized, and your favorites and blacklist are kept.
 - The full collection takes about 45 GB of disk space once installed (December 2026). Check your free disk space first.
 - Some maps on the site have no download file, and a few links are dead. The plugin lists both.

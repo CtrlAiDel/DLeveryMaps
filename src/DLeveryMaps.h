@@ -14,7 +14,7 @@
 #include <mutex>
 #include <string>
 
-constexpr auto plugin_version = "1.8.0";
+constexpr auto plugin_version = "1.8.1";
 
 class DLeveryMaps : public BakkesMod::Plugin::BakkesModPlugin,
                     public BakkesMod::Plugin::PluginSettingsWindow,
