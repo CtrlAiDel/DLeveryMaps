@@ -93,6 +93,12 @@ leur image d'aperçu (celle de modifyapp.com, ou une image dans le dossier de la
 
 Quand une map plante ou ne vous plaît pas : clic droit > **Delete & blacklist**. Elle est supprimée tout de suite et plus jamais téléchargée.
 
+### La liste des maps n'est pas en direct
+
+DLeveryMaps lit sa propre copie des maps de modifyapp.com, que nous mettons à jour de temps en temps. Les nouvelles maps, les nouvelles versions,
+les notes et les nombres de téléchargements peuvent mettre un moment à apparaître. **Refresh list** récupère notre dernière copie ; survolez **Info** pour voir sa date.
+Pour les toutes dernières maps, regardez sur [modifyapp.com](https://modifyapp.com/rocket-league/maps).
+
 ### Maps à télécharger
 
 **Maps to download** liste toutes les maps que vous pouvez télécharger, les 50 prochaines étant cochées, dans l'ordre choisi avec **Sort by**.

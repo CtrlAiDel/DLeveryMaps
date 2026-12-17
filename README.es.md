@@ -93,6 +93,12 @@ previa (la de modifyapp.com, o una imagen dentro de la carpeta del mapa). Los t�
 
 Cuando un mapa se cuelga o no te gusta: clic derecho > **Delete & blacklist**. Se borra al instante y nunca se vuelve a descargar.
 
+### La lista de mapas no es en directo
+
+DLeveryMaps lee su propia copia de los mapas de modifyapp.com, que actualizamos de vez en cuando. Los mapas nuevos, las versiones nuevas,
+las valoraciones y los números de descargas pueden tardar un tiempo en aparecer. **Refresh list** obtiene nuestra última copia; pasa el ratón sobre **Info** para ver su fecha.
+Para los mapas más recientes, mira en [modifyapp.com](https://modifyapp.com/rocket-league/maps).
+
 ### Mapas para descargar
 
 **Maps to download** muestra todos los mapas que puedes descargar, con los 50 siguientes marcados, en el orden elegido con **Sort by**.

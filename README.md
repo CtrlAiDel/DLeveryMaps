@@ -90,6 +90,12 @@ The older bakkesplugins.com numbers work too.
 
 When a map crashes or you don't like it: right-click it > **Delete & blacklist**. It is deleted at once and never downloaded again.
 
+### The map list is not live
+
+DLeveryMaps reads its own copy of the maps on modifyapp.com, and we update it from time to time. New maps, new versions, ratings and
+download counts can take a while to show up. **Refresh list** gets our latest copy; hover **Info** to see its date. For the very newest maps, look on
+[modifyapp.com](https://modifyapp.com/rocket-league/maps).
+
 ### Maps to download
 
 **Maps to download** lists every map you can get, with the next 50 checked, in the order chosen with **Sort by**. Uncheck the maps you
