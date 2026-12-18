@@ -14,17 +14,18 @@ By **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 [![DLeveryMaps in Rocket League](Website/assets/plugin.jpg)](https://dleverymaps.aidellm.com)
 
-*DLeveryMaps in game: press **F4**, click **Download next 50 maps**, then click **Play** next to a map in **Show your maps**.*
+*DLeveryMaps in game: press **F4**, click **Download next 50 maps**, then click **Play** next to a map in **My maps**.*
 
 ## Features
 
 - One button, **Download next 50 maps**: gets the next maps in the order you choose (most downloaded, top rated, newest, name, size or creator), up to 50 a day. Maps with an update come first.
-- **See them first** in **Maps to download**: the next 50 are checked. Uncheck the ones you don't want, check the ones you want.
+- **See them first** in **Get new maps**: the next 50 are checked. Uncheck the ones you don't want, check the ones you want.
 - **Just one map?** Click **Download** next to it, or paste its modifyapp.com link in **Download one map** (console: `dlm_download <link>`).
 - Run it again later: maps you already have are skipped, and maps changed on the site are updated.
 - Finds the `mods` folder on its own (Workshop Map Loader setting, Steam or Epic install), or you choose it with **Browse...**.
 - Avoids the "Ambiguous package name" popup: a map whose package name is already used is not installed, and extra copies are moved out of the game.
-- **Show your maps**: every map in your mods folder with its preview picture. **Click Play (or double-click a map) to play it in freeplay.** Sort them by rating, downloads, most played, favorites, creator, date, size or name.
+- **My maps**: every map in your mods folder with its preview picture. **Click Play (or double-click a map) to play it in freeplay.** Sort them by rating, downloads, most played, favorites, creator, date, size or name.
+- **Cards or List**: see your maps as big picture cards or as a compact list (button at the top right of the map list).
 - **F4 opens DLeveryMaps** anywhere in game. Change the key (or turn it off) in the **Bind** section.
 - Click a map's link to copy it for a friend (a bubble confirms it). A **Creator** column shows who made each map.
 - **Favorites**: click the star next to a map (or right-click it) and find it in the **Favorites** tab.
@@ -73,7 +74,7 @@ The older bakkesplugins.com numbers work too.
 
 ### Your maps
 
-**Show your maps** lists every map in your mods folder, even ones you added yourself, with its preview picture
+**My maps** lists every map in your mods folder, even ones you added yourself, with its preview picture
 (from modifyapp.com, or a picture inside the map's folder). Titles and creators come from the map list.
 
 - Click **Play**, or **double-click** a map, to play it in freeplay (BakkesMod's `load_workshop`). Leave online matches first.
@@ -96,9 +97,9 @@ DLeveryMaps reads its own copy of the maps on modifyapp.com, and we update it fr
 download counts can take a while to show up. **Refresh list** gets our latest copy; hover **Info** to see its date. For the very newest maps, look on
 [modifyapp.com](https://modifyapp.com/rocket-league/maps).
 
-### Maps to download
+### Get new maps
 
-**Maps to download** lists every map you can get, with the next 50 checked, in the order chosen with **Sort by**. Uncheck the maps you
+**Get new maps** lists every map you can get, with the next 50 checked, in the order chosen with **Sort by**. Uncheck the maps you
 don't want, check others, then click **Download next 50 maps**. **Refresh list** opens it. The `.upk` name shows once a map is downloaded.
 
 ### All maps on the site

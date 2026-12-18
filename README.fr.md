@@ -14,19 +14,20 @@ Par **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
 [![DLeveryMaps dans Rocket League](Website/assets/plugin.jpg)](https://dleverymaps.aidellm.com)
 
-*DLeveryMaps en jeu : appuyez sur **F4**, cliquez sur **Download next 50 maps**, puis cliquez sur **Play** à côté d'une map dans **Show your maps**.*
+*DLeveryMaps en jeu : appuyez sur **F4**, cliquez sur **Download next 50 maps**, puis cliquez sur **Play** à côté d'une map dans **My maps**.*
 
 > Le plugin est en anglais : les noms des boutons sont donc laissés en anglais ci-dessous.
 
 ## Fonctionnalités
 
 - Un seul bouton, **Download next 50 maps** : télécharge les maps suivantes dans l'ordre choisi (plus téléchargées, mieux notées, plus récentes, nom, taille ou créateur), jusqu'à 50 par jour. Les maps qui ont une mise à jour passent en premier.
-- **Voyez-les d'abord** dans **Maps to download** : les 50 prochaines sont cochées. Décochez celles que vous ne voulez pas, cochez celles que vous voulez.
+- **Voyez-les d'abord** dans **Get new maps** : les 50 prochaines sont cochées. Décochez celles que vous ne voulez pas, cochez celles que vous voulez.
 - **Une seule map ?** Cliquez sur **Download** à côté d'elle, ou collez son lien modifyapp.com dans **Download one map** (console : `dlm_download <lien>`).
 - Relancez-le plus tard : les maps que vous avez déjà sont ignorées, et celles modifiées sur le site sont mises à jour.
 - Trouve le dossier `mods` tout seul (réglage du Workshop Map Loader, installation Steam ou Epic), ou vous le choisissez avec **Browse...**.
 - Évite le message « Ambiguous package name » : une map dont le nom de package est déjà utilisé n'est pas installée, et les copies en trop sont sorties du jeu.
-- **Show your maps** : toutes les maps de votre dossier mods avec leur image d'aperçu. **Cliquez sur Play (ou double-cliquez sur une map) pour y jouer en partie libre (freeplay).** Triez-les par note, téléchargements, plus jouées, favoris, créateur, date, taille ou nom.
+- **My maps** : toutes les maps de votre dossier mods avec leur image d'aperçu. **Cliquez sur Play (ou double-cliquez sur une map) pour y jouer en partie libre (freeplay).** Triez-les par note, téléchargements, plus jouées, favoris, créateur, date, taille ou nom.
+- **Cards ou List** : affichez vos maps en grandes cartes avec image ou en liste compacte (bouton en haut à droite de la liste).
 - **F4 ouvre DLeveryMaps** partout en jeu. Changez la touche (ou désactivez-la) dans la section **Bind**.
 - Cliquez sur le lien d'une map pour le copier et l'envoyer à un ami (une bulle le confirme). Une colonne **Creator** indique qui a créé chaque map.
 - **Favoris** : cliquez sur l'étoile à côté d'une map (ou clic droit) et retrouvez-la dans l'onglet **Favorites**.
@@ -75,7 +76,7 @@ L'id est le numéro dans le lien copié par un clic droit sur la map (**Share: c
 
 ### Vos maps
 
-**Show your maps** liste toutes les maps de votre dossier mods, même celles que vous avez ajoutées vous-même, avec
+**My maps** liste toutes les maps de votre dossier mods, même celles que vous avez ajoutées vous-même, avec
 leur image d'aperçu (celle de modifyapp.com, ou une image dans le dossier de la map). Les titres et les créateurs viennent de la liste des maps.
 
 - Cliquez sur **Play**, ou **double-cliquez** sur une map, pour y jouer en partie libre (commande `load_workshop` de BakkesMod). Quittez d'abord les parties en ligne.
@@ -101,7 +102,7 @@ Pour les toutes dernières maps, regardez sur [modifyapp.com](https://modifyapp.
 
 ### Maps à télécharger
 
-**Maps to download** liste toutes les maps que vous pouvez télécharger, les 50 prochaines étant cochées, dans l'ordre choisi avec **Sort by**.
+**Get new maps** liste toutes les maps que vous pouvez télécharger, les 50 prochaines étant cochées, dans l'ordre choisi avec **Sort by**.
 Décochez celles que vous ne voulez pas, cochez-en d'autres, puis cliquez sur **Download next 50 maps**. **Refresh list** ouvre cette liste.
 Le nom du `.upk` s'affiche une fois la map téléchargée.
 
