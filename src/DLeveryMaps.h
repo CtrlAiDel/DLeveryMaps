@@ -14,7 +14,7 @@
 #include <mutex>
 #include <string>
 
-constexpr auto plugin_version = "1.8.1";
+constexpr auto plugin_version = "1.9.0";
 
 class DLeveryMaps : public BakkesMod::Plugin::BakkesModPlugin,
                     public BakkesMod::Plugin::PluginSettingsWindow,
@@ -44,7 +44,6 @@ private:
 	void DownloadOne(const dlm::MapEntry& m, const dlm::Snapshot& s);
 	void LoadSettings();
 	void SaveSettings();
-	void RenderMapList(const dlm::Snapshot& s);
 	void RenderLocalList(const dlm::Snapshot& s, bool favoritesOnly);
 	void RenderBubble();
 	void ShowBubble(const std::string& text, bool good);
@@ -62,6 +61,19 @@ private:
 	void CopyText(const std::string& text, const std::string& what);
 	void ApplyBind(const std::string& oldKey, bool force);
 	void RenderBindSection();
+	void RenderHeader(const dlm::Snapshot& s);
+	void RenderTabs(const dlm::Snapshot& s);
+	void RenderTopTabs(const dlm::Snapshot& s);
+	void RenderMapArea(const dlm::Snapshot& s);
+	void RenderDownloadTab(const dlm::Snapshot& s);
+	void RenderAbout(const dlm::Snapshot& s);
+	void RenderSettingsTab(const dlm::Snapshot& s);
+	void RenderDuplicates(const dlm::Snapshot& s);
+	void RenderLog(const dlm::Snapshot& s);
+	void DownloadNext(const dlm::Snapshot& s);
+	bool Toolbar(float y, const char* const* orders, const char* const* reversed, int n, int& order, bool& reverse);
+	void LocalMenu(const dlm::LocalMap& m, const std::string& title, bool fav, const dlm::Snapshot& s, bool& play);
+	void SiteMenu(const dlm::MapEntry& m, const dlm::Snapshot& s, const dlm::LocalMap* own);
 
 	dlm::Manager mgr_;
 	std::filesystem::path settingsFile_;
@@ -72,7 +84,10 @@ private:
 	bool linkOk_ = true;
 	int workers_ = 3;
 	bool updateInstalled_ = true;
-	int mode_ = 0;              // 0: your maps, 1: all maps on the site, 2: favorites, 3: maps to download
+	int mode_ = 0;              // maps shown: 0 my maps, 1 all maps on the site, 2 favorites, 3 get new maps
+	int topTab_ = 0;            // upper panel: 0 download, 1 settings, 2 duplicates, 3 log, 4 about, 5 hidden
+	bool forceTab_ = false;     // topTab_ was set by the code: select its tab
+	int layout_ = 0;            // map lists: 0 cards, 1 table
 	std::set<std::string> favorites_; // map names under mods, saved in favorites.txt
 	std::string bubble_;
 	bool bubbleGood_ = true;
@@ -99,8 +114,6 @@ private:
 	std::set<int> selected_;    // map ids (site list)
 	std::set<std::string> localSel_; // names under mods (your maps)
 	std::vector<std::pair<dlm::DeleteItem, uint64_t>> pendingDelete_; // what the delete popup shows
-	std::string notice_;
-	double noticeUntil_ = 0;
 	int lastClicked_ = -1;      // row index, for shift-click ranges
 	bool openDeletePopup_ = false;
 
