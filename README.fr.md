@@ -12,9 +12,13 @@ Site web : **[DLeveryMaps.aidellm.com](https://dleverymaps.aidellm.com)**
 
 Par **WeConnected** · [www.aidellm.com](https://www.aidellm.com)
 
-[![DLeveryMaps dans Rocket League](Website/assets/plugin.jpg)](https://dleverymaps.aidellm.com)
+[![DLeveryMaps dans Rocket League](Website/assets/plugin1.jpg)](https://dleverymaps.aidellm.com)
 
 *DLeveryMaps en jeu : appuyez sur **F4**, cliquez sur **Download next 50 maps**, puis cliquez sur **Play** à côté d'une map dans **My maps**.*
+
+[![DLeveryMaps dans Rocket League : réglages et toutes les maps du site](Website/assets/plugin2.jpg)](https://dleverymaps.aidellm.com)
+
+*L'onglet Settings, et **All maps on the site** avec le menu du clic droit.*
 
 > Le plugin est en anglais : les noms des boutons sont donc laissés en anglais ci-dessous.
 
